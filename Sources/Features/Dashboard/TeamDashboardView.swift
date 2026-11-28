@@ -36,6 +36,7 @@ struct TeamDashboardView: View {
         content
             .penpotPageBackground()
             .navigationTitle(team.displayName)
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

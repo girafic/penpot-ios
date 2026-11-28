@@ -52,7 +52,9 @@ asset-catalog JSON are deliberately excluded as noise.
   `PenpotNotifications` (Penpot's websocket, below).
 - **Models/** — Codable Penpot API models (`Profile`, `Team`, `PenpotFile`, `Board`,
   `CommentThread`, `AccountSettings`, …). `PinMath` for board↔pin geometry. `FileAssets`:
-  a file's library and design tokens (`TokenLibrary`, `TokenResolver`).
+  a file's library and design tokens (`TokenLibrary`, `TokenResolver`). `PenpotLink`:
+  a link into Penpot, in every shape Penpot makes them (below). `SharedFile`: what a
+  share link opens.
 - **App/** — entry point (`PenpotApp`), `AppState` (auth/session), `AppSettings`.
   **Several accounts** (`SessionStore.accounts`, one active, `StoredAccount`): each one's
   `auth-token` in the Keychain (`penpot.authToken.<account id>`); servers, emails and the
@@ -63,7 +65,28 @@ asset-catalog JSON are deliberately excluded as noise.
   `AppState.accountID`). A login that doesn't happen (failed, form closed) took the
   active account's cookie of the same host with it: `restoreActiveCookie()`. A 401 signs
   the active account out but keeps it listed; the user's own Log Out forgets it and hands
-  over to the next account still signed in.
+  over to the next account still signed in. With more than one account, the dashboard
+  and the team screens name the active one under their title (`.accountSubtitle()`,
+  iOS 26's `navigationSubtitle`): its server, or its email where two accounts share a
+  server (`StoredAccount.distinction`); the switch menu shows the same as a second line.
+  The file screens leave it out (their bars are full).
+  **Penpot links** come in through `viewerforpenpot://open?url=<link>` (`onOpenURL` in
+  `RootView`) and the dashboard's Open Link sheet (`OpenLinkSheet`, the system
+  `PasteButton`: no paste prompt). `AppState.open` picks the account on the link's
+  server (switching to it) or asks (`unopenableLink`: add an account there, or the
+  browser); `TeamsView.openPendingLink` pushes the team and the file
+  (`FileViewerView(file:link:)`), whose `followLink` goes on to the comment's thread, the
+  board (nested ones from their page), the player at the view mode's board, or the page's
+  canvas. A link names no file: its name comes with the outline, its team via the project
+  (`get-project`). A **share link** (`share-id`) takes that way only for an account signed
+  in on its server that can read the file (`PenpotClient.canRead`, `has-file-libraries`
+  with that account's token; the active one first); otherwise `AppState.sharedLink`
+  presents `SharedLinkView` over whatever is on screen, signed in or not: the pages the
+  link shares in the native player, its client in the environment (`shareLinkClient`). No
+  comments there (Penpot lets a link's viewers comment only signed in), Penpot's view mode
+  in the menu with the `share-id`. The Open Link sheet hands its link over and the
+  dashboard opens it in the sheet's `onDismiss`, so what it presents never meets a sheet
+  still going away.
 - **Features/** — `Auth`, `Dashboard`, `Viewer`, `Comments`, `Settings` — SwiftUI screens.
   `Viewer` holds the on-device renderer (`PenpotSVG` → `LocalBoardRenderer`), the board
   detail (`BoardDetailView`, `BoardVectorView`), the native page canvas (`PageCanvasView`
@@ -93,6 +116,7 @@ Every screen is built from `Sources/Common`; there is no `List` or `Form` left i
 | `PenpotMenuChoices` / `PenpotMenuCheckLabel` | single choices and toggles inside a `Menu` |
 | `.toggleStyle(.penpot)` | every `Toggle`: Penpot's 30×18 switch (×1.2), not iOS 26's 63×28 one |
 | `.navigationChromeFollowsAppearance()` | a page or page state with no scroll view (see the traps below) |
+| `.accountSubtitle()` | a dashboard or team screen: the active account under the title |
 
 **Icons** come from Penpot's set via `Scripts/fetch-penpot-icons.sh`. Penpot's icons are
 Feather icons scaled to 2/3. Icons Penpot lacks are drawn in that style in
@@ -149,6 +173,13 @@ with equal evidence:
 - **Mutate `@Observable` UI state on the main actor.** `AppState` wasn't isolated, so
   `bootstrap()` set `phase` from a background executor and the app could hang on the
   splash screen. It is `@MainActor` now; keep new observable state classes that way.
+- **A state change reaches views a moment later, and leaving views get it too.** An
+  account switch sets up the next account (`SessionStore`, even `AppState.client`) before
+  the last account's screens are gone, so they took a pending link along with them. Such
+  handlers check that their own account is the active one and `phase` is authenticated.
+- **Replacing a `NavigationPath` element with another of the same type keeps the view's
+  state.** A second link to the same file found the first one's view, which had followed
+  its link already: each opened link is its own identity (`LinkedFile.opened`, `.id`).
 - **A view's `.task` ends as soon as another view is pushed over it.** The file grid's
   websocket ran in a `.task` and closed the moment a board detail opened, exactly when
   live changes matter. Anything that must outlive navigation inside a screen belongs to an
@@ -239,6 +270,24 @@ with equal evidence:
   hash went inert and the canvas became editable, so it now fails closed: everything is
   blocked except the `auth-*` screens. The app keeps building `#/…` links because servers
   before 2.19 only understand those.
+- **Links Penpot hands out** (`PenpotLink` reads them all): the comment emails still use
+  the hash route (`format-comment-url`: `file-id`, `page-id`, `team-id`, `comment-id`);
+  "Copy link" with boards selected adds one `board-id` per board (`copy-link-to-clipboard`,
+  nested frames too); the view mode has `section`, `index`, `frame-id` and, for share
+  links, `share-id`; Penpot 1 put ids in the path (`#/workspace/<project>/<file>`,
+  `#/view/<file>/<page>/<index>`, `#/dashboard/team/<team>/projects/<project>`).
+- **A share link without a session gets only `get-view-only-bundle` and
+  `get-file-fragment`** (`::rpc/auth false`). `get-page`, `get-font-variants` and the
+  comment commands take a `share-id` too, but answer 401 without a session. So
+  `SharedFile` keeps the bundle's pages (only those the link shares; pointers fetched
+  as fragments) and the team's fonts, and a client made with it (`PenpotClient.shared`)
+  hands them to the player and the renderer. The bundle is fetched with a cookie-less
+  session (`URLSession.shareLink`): with a member's cookie the server would send the
+  whole file. **Since 2.18 `/assets/by-file-media-id/` checks read access** and takes
+  `?share-id=` (Penpot's `resolve-file-media`): without it a link's images were WebKit's
+  "?" glyph, so the writer appends it (`PenpotSVG.Page.shareID`). `/assets/by-id/`
+  (fonts) stays public. The exporter needs a session: a link's boards render on the
+  device only.
 - **Board thumbnails are made by the web editor, not the server.** `get-file-object-thumbnails`
   is empty for imported/template files until someone opens each page in Penpot's
   *classic* renderer. The WebGL renderer (`render-wasm/v1`) skips thumbnail generation
@@ -470,7 +519,11 @@ with equal evidence:
     no close button over the design: a 2 s touch and hold with **two fingers** ends it
     (`exitHold`, simultaneous with the boards' gestures), and a hint says so for 3 s when
     it starts. VoiceOver takes those touches, so there its escape gesture (two-finger
-    scrub, `accessibilityPerformEscape`) ends it.
+    scrub, `accessibilityPerformEscape`) ends it. Full screen runs edge to edge (a
+    design with its own status bar looks like the app), or, the menu's second entry,
+    within the safe area, so nothing hides behind the Dynamic Island or the home
+    indicator, and the status bar stays in the strip that frees (`fullScreenSafeArea`,
+    `stageIgnoredEdges`).
 - **The prototype view mode loads the whole file**: `get-view-only-bundle` sends every
   page (and every linked library in full), and `load-bundle` resolves every page pointer
   up front. Measured on a devenv: Carbon is a 280 MB bundle and 1.8 GB of JS heap in the
@@ -533,11 +586,11 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 246 tests across 21 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 263 tests across 23 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
-and a WebKit SVG→PDF probe). No UI
+Penpot's link formats, a share link's bundle, and a WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

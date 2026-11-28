@@ -22,6 +22,14 @@ struct StoredAccount: Codable, Identifiable, Equatable, Sendable {
         return server.port.map { "\(host):\($0)" } ?? host
     }
 
+    /// What tells this account apart from the others in `accounts` (it may be among them):
+    /// its server, or its email where another account is on the same server. The screens'
+    /// subtitle and the switch menu show it.
+    func distinction(among accounts: [StoredAccount]) -> String {
+        let sharesServer = accounts.contains { $0.id != id && Self.sameServer($0.server, server) }
+        return sharesServer ? (email ?? serverLabel) : serverLabel
+    }
+
     /// The same login: one server, one email (or one profile).
     func isSameLogin(server: URL, email: String?, profileID: String?) -> Bool {
         guard Self.sameServer(self.server, server) else { return false }

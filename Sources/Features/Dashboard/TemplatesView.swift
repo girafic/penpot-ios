@@ -60,6 +60,7 @@ struct TemplatesView: View {
     var body: some View {
         content
             .navigationTitle("Templates")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
             .refreshable { await load() }

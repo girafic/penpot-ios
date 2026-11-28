@@ -38,6 +38,11 @@ struct PenpotApp: App {
         appearance.configureWithDefaultBackground()
         appearance.titleTextAttributes[.font] = WorkSans.uiFont(for: .semibold, size: 17)
         appearance.largeTitleTextAttributes[.font] = WorkSans.uiFont(for: .bold, size: 34)
+        if #available(iOS 26.0, *) {
+            // The account's subtitle (`accountSubtitle()`), at the system's sizes.
+            appearance.subtitleTextAttributes[.font] = WorkSans.uiFont(for: .regular, size: 12)
+            appearance.largeSubtitleTextAttributes[.font] = WorkSans.uiFont(for: .regular, size: 15)
+        }
 
         // Work Sans on the back-button label.
         let backFont = WorkSans.uiFont(for: .regular, size: 17)
@@ -81,6 +86,9 @@ struct PenpotApp: App {
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppSettings.self) private var settings
+    @Environment(\.openURL) private var openURL
+    /// A link to a server without an account, whose server the login form takes.
+    @State private var addingAccountFor: PenpotLink?
 
     var body: some View {
         // No `.id(languageIdentity)` here on purpose: re-keying the root would rebuild the
@@ -89,6 +97,47 @@ struct RootView: View {
         // which changes with `appLanguage`; SwiftUI re-resolves every `Text` in place against
         // the newly installed language bundle — a live switch that keeps the current screen.
         content
+            // Penpot links handed over by Shortcuts and other apps (`viewerforpenpot://`).
+            .onOpenURL { url in
+                guard let link = PenpotLink(appURL: url) ?? PenpotLink(url: url) else { return }
+                Task { await appState.open(link) }
+            }
+            .alert(Text("No account on \(appState.unopenableLink?.serverLabel ?? "")"),
+                   isPresented: unopenableAlert, presenting: appState.unopenableLink) { link in
+                Button("Add Account") {
+                    appState.pendingLink = link
+                    addingAccountFor = link
+                }
+                Button("Open in Browser") { openURL(link.url) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Add an account on this server to open the link here, or open it in the browser.")
+            }
+            .sheet(item: $addingAccountFor, onDismiss: dropLinkOfAnotherServer) { link in
+                LoginView(isAddingAccount: true, server: link.server)
+            }
+            // A share link no account can open the file of: what it shares, signed in or not.
+            .fullScreenCover(item: sharedLinkBinding) { link in
+                SharedLinkView(link: link)
+            }
+            // The new account is in: its screens take over, and the link with them.
+            .onChange(of: appState.accountID) { addingAccountFor = nil }
+    }
+
+    private var sharedLinkBinding: Binding<PenpotLink?> {
+        Binding(get: { appState.sharedLink }, set: { appState.sharedLink = $0 })
+    }
+
+    private var unopenableAlert: Binding<Bool> {
+        Binding(get: { appState.unopenableLink != nil }, set: { if !$0 { appState.unopenableLink = nil } })
+    }
+
+    /// No account was added for the link's server: the link isn't this account's to open.
+    private func dropLinkOfAnotherServer() {
+        if let link = appState.pendingLink, let account = SessionStore.activeAccount,
+           !StoredAccount.sameServer(account.server, link.server) {
+            appState.pendingLink = nil
+        }
     }
 
     @ViewBuilder

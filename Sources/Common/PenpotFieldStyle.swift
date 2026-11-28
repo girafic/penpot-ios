@@ -214,10 +214,18 @@ struct PenpotMenuChoices<Value: Hashable>: View {
 /// and a `Toggle`'s system checkmark inside a `Menu`.
 struct PenpotMenuCheckLabel: View {
     let label: Text
+    /// A second, smaller line under the label (a menu shows the second `Text` that way).
+    var subtitle: Text? = nil
     let isOn: Bool
 
     var body: some View {
-        if isOn {
+        if let subtitle {
+            // A menu takes the title, the subtitle and the icon from the label's own
+            // views; inside a `Label` it dropped the subtitle.
+            label
+            subtitle
+            if isOn { AppIcon.tick.image }
+        } else if isOn {
             Label { label } icon: { AppIcon.tick.image }
                 .accessibilityAddTraits(.isSelected)
         } else {

@@ -9,10 +9,15 @@ import Foundation
 final class PenpotClient: Sendable {
     let baseURL: URL
     private let session: URLSession
+    /// A share link's file (``SharedFile``): the pages and the team's fonts come from it,
+    /// since Penpot serves a share link's `get-page` and `get-font-variants` only to a
+    /// session. Nil for an account's client.
+    let shared: SharedFile?
 
-    init(baseURL: URL, session: URLSession = .shared) {
+    init(baseURL: URL, session: URLSession = .shared, shared: SharedFile? = nil) {
         self.baseURL = baseURL
         self.session = session
+        self.shared = shared
     }
 
     func commandURL(_ command: String) -> URL {
@@ -388,8 +393,16 @@ final class PenpotClient: Sendable {
     /// One page's raw `get-page` JSON (objects fully resolved), for the on-device renderer,
     /// which reads far more of each shape than the app's models decode.
     func pageJSON(fileID: String, pageID: String) async throws -> Data {
-        let request = try queryRequest("get-page", params: ["file-id": fileID, "page-id": pageID])
-        let (data, response) = try await transportData(for: request)
+        if let shared {
+            guard let json = shared.pageJSON[pageID] else { throw PenpotError.server(status: 404, body: nil) }
+            return json
+        }
+        return try await rawQuery("get-page", params: ["file-id": fileID, "page-id": pageID])
+    }
+
+    /// A query command's body as it came (2xx), for JSON the app's models don't decode.
+    func rawQuery(_ command: String, params: [String: String]) async throws -> Data {
+        let (data, response) = try await transportData(for: queryRequest(command, params: params))
         return try Self.checkedBody(data, response: response)
     }
 
@@ -415,9 +428,17 @@ final class PenpotClient: Sendable {
     /// A single fully-resolved page (`get-page`) — the server dereferences pointers and
     /// objects-maps unconditionally here, so this is the fallback of last resort.
     func page(fileID: String, pageID: String) async throws -> PenpotPage {
-        try await query("get-page",
-                        params: ["file-id": fileID, "page-id": pageID],
-                        as: PenpotPage.self)
+        if shared != nil {
+            let json = try await pageJSON(fileID: fileID, pageID: pageID)
+            do {
+                return try JSONDecoder.penpot.decode(PenpotPage.self, from: json)
+            } catch {
+                throw PenpotError.decoding(error)
+            }
+        }
+        return try await query("get-page",
+                               params: ["file-id": fileID, "page-id": pageID],
+                               as: PenpotPage.self)
     }
 
     /// Parallel fragment fetches with per-page failure tolerance: fragment → `get-page`

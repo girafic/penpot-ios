@@ -20,14 +20,28 @@ struct TeamsView: View {
     @State private var showTeamPhotoPicker = false
     @State private var teamPhotoItem: PhotosPickerItem?
     @State private var isUploadingPhoto = false
+    @State private var showsOpenLink = false
+    /// The link the Open Link sheet took, opened once the sheet is gone.
+    @State private var pickedLink: PenpotLink?
+    /// The account these screens are for (`RootView` makes new ones for another).
+    @State private var accountID = SessionStore.activeAccountID
+    /// The teams have been asked for (in or failed): a link's team can be looked up.
+    @State private var teamsLoaded = false
 
     var body: some View {
         NavigationStack(path: $path) {
             content
                 .penpotPageBackground()
                 .navigationTitle("Dashboard")
+                .accountSubtitle()
                 .toolbar {
                     profileToolbarItem
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showsOpenLink = true } label: {
+                            AppIcon.externalLink.image
+                        }
+                        .accessibilityLabel("Open Link")
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { newTeamName = ""; showingCreateTeam = true } label: {
                             AppIcon.add.image
@@ -39,6 +53,16 @@ struct TeamsView: View {
                 }
                 .task { await load() }
                 .refreshable { await load() }
+                .navigationDestination(for: LinkedFile.self) { linked in
+                    // Its own identity: a second link to the same place would otherwise
+                    // find the view of the first, which has followed its link already.
+                    FileViewerView(file: linked.item, link: linked.link)
+                        .id(linked)
+                }
+                .sheet(isPresented: $showsOpenLink, onDismiss: openPickedLink) {
+                    OpenLinkSheet { pickedLink = $0 }
+                }
+                .onChange(of: appState.pendingLink) { openPendingLink() }
                 .alert("New Team", isPresented: $showingCreateTeam) {
                     TextField("Team name", text: $newTeamName)
                     Button("Cancel", role: .cancel) {}
@@ -102,8 +126,13 @@ struct TeamsView: View {
                             Button {
                                 Task { await appState.switchAccount(to: account.id) }
                             } label: {
+                                // The server on its own line: after a long name on one
+                                // line it was cut off, and two accounts looked the same.
+                                let name = account.fullname ?? account.email ?? account.serverLabel
+                                let distinction = account.distinction(among: appState.accounts)
                                 PenpotMenuCheckLabel(
-                                    label: Text(verbatim: "\(account.fullname ?? account.email ?? account.serverLabel) · \(account.serverLabel)"),
+                                    label: Text(verbatim: name),
+                                    subtitle: Text(verbatim: distinction == name ? account.serverLabel : distinction),
                                     isOn: account.id == appState.accountID)
                             }
                         }
@@ -211,6 +240,8 @@ struct TeamsView: View {
         errorMessage = nil
         do {
             teams = try await client.teams()
+            teamsLoaded = true
+            openPendingLink()
             if let first = teams.first {
                 await appState.resolveProfileIfNeeded(teamID: first.id)
             }
@@ -220,6 +251,35 @@ struct TeamsView: View {
             handle(error)
         }
         isLoading = false
+        teamsLoaded = true
+        openPendingLink()
+    }
+
+    /// Opens the link the app was handed (``AppState/open(_:)``) once the teams are in:
+    /// its team, then its file over it, so going back leads through the team.
+    /// The Open Link sheet is gone: only now can what the link opens be presented (a share
+    /// link's view, the question for an account) or its file be pushed.
+    private func openPickedLink() {
+        guard let link = pickedLink else { return }
+        pickedLink = nil
+        Task { await appState.open(link) }
+    }
+
+    private func openPendingLink() {
+        // Only while these screens' account is the active one: during a switch the next
+        // account is already set up while these screens are still there (the change
+        // reaches them a moment later), and they would take the link along when they go.
+        guard teamsLoaded, appState.phase == .authenticated, appState.accountID == accountID,
+              let link = appState.pendingLink,
+              let account = SessionStore.accounts.first(where: { $0.id == accountID }),
+              StoredAccount.sameServer(account.server, link.server) else { return }
+        appState.pendingLink = nil
+        var newPath = NavigationPath()
+        if let team = teams.first(where: { $0.id == link.teamID }) { newPath.append(team) }
+        if let fileID = link.fileID {
+            newPath.append(LinkedFile(link: link, fileID: fileID))
+        }
+        path = newPath
     }
 
     /// Rename and delete are hidden for the default team — the server rejects both.
@@ -324,4 +384,18 @@ struct TeamsView: View {
 extension Team: Hashable {
     static func == (lhs: Team, rhs: Team) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+/// A file a Penpot link opens (``PenpotLink``). The link has no name for it: the file
+/// view takes it from the file.
+private struct LinkedFile: Hashable {
+    let link: PenpotLink
+    let fileID: String
+    /// Every opening is a new one, the same link twice too.
+    let opened = UUID()
+
+    var item: FileListItem {
+        FileListItem(id: fileID, name: "", projectId: link.projectID, teamId: link.teamID,
+                     modifiedAt: nil, isShared: nil, thumbnailId: nil)
+    }
 }

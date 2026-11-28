@@ -15,6 +15,7 @@ struct TeamRecentFilesView: View {
     var body: some View {
         content
             .navigationTitle("Recent Files")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { if files.isEmpty { files = initialFiles } }
             .refreshable { await reload() }

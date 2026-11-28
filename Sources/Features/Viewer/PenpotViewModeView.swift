@@ -16,6 +16,8 @@ struct PenpotViewModeView: View {
     /// Pages that have something to play (the page picker only offers these).
     let pages: [CanvasPage]
     let title: String
+    /// A share link's id: its view mode for anyone, without the account's session.
+    let shareID: String?
 
     @State private var selectedPageID: String
     @State private var barWidth: CGFloat?
@@ -35,11 +37,12 @@ struct PenpotViewModeView: View {
     /// page's ``PenpotPage/viewerFrameIDs``.
     init(baseURL: URL, fileID: String, pages: [CanvasPage],
          initialPageID: String, initialFrameID: String? = nil, initialIndex: Int = 0,
-         title: String) {
+         title: String, shareID: String? = nil) {
         self.baseURL = baseURL
         self.fileID = fileID
         self.pages = pages
         self.title = title
+        self.shareID = shareID
         _selectedPageID = State(initialValue: initialPageID)
         _frameID = State(initialValue: initialFrameID)
         _index = State(initialValue: initialIndex)
@@ -60,7 +63,7 @@ struct PenpotViewModeView: View {
 
     private var viewModeURL: URL? {
         Self.viewModeURL(baseURL: baseURL, fileID: fileID, pageID: selectedPageID,
-                         frameID: frameID, index: index)
+                         frameID: frameID, index: index, shareID: shareID)
     }
 
     /// The authenticated view-mode route, starting on `frameID`. Penpot looks the frame
@@ -73,11 +76,15 @@ struct PenpotViewModeView: View {
     /// `render-wasm/v1`, and that outgrows a web view's memory on an iPhone within
     /// seconds, as on the canvas. The route parameter overrides the team's features; older
     /// servers ignore it.
+    ///
+    /// `shareID` makes it a share link's view mode: Penpot shows it to anyone, signed in or
+    /// not, as the link allows.
     static func viewModeURL(baseURL: URL, fileID: String, pageID: String,
-                            frameID: String?, index: Int) -> URL? {
+                            frameID: String?, index: Int, shareID: String? = nil) -> URL? {
         let frame = frameID.map { "&frame-id=\($0)" } ?? ""
+        let share = shareID.map { "&share-id=\($0)" } ?? ""
         return URL(string: "\(baseURL.absoluteString)/#/view?file-id=\(fileID)&page-id=\(pageID)"
-                   + "\(frame)&section=interactions&index=\(index)&wasm=false")
+                   + "\(frame)&section=interactions&index=\(index)\(share)&wasm=false")
     }
 
     /// Hides the viewer chrome. Deliberately not reusing the workspace CSS: its broad
@@ -134,7 +141,8 @@ struct PenpotViewModeView: View {
                 Color(.systemBackground).ignoresSafeArea()
                 if let url = viewModeURL, !sessionExpired {
                     PenpotWebView(url: url,
-                                  cookie: SessionStore.authCookie(for: baseURL),
+                                  // A share link's server may be no account's: no session.
+                                  cookie: shareID == nil ? SessionStore.authCookie(for: baseURL) : nil,
                                   injectedCSS: Self.hideViewerChromeCSS,
                                   extraUserScripts: [Self.viewRouteGuardJS],
                                   isLoading: $isLoading,

@@ -6,6 +6,8 @@ import UIKit
 /// preview is being made; the image glyph stays if it can't be had.
 struct BoardImage: View {
     @Environment(AppState.self) private var appState
+    /// A share link's client, where the board is one of its (``SharedLinkView``).
+    @Environment(\.shareLinkClient) private var shareLinkClient
     let fileID: String
     /// The file's `revn`; a new revision renders the preview again.
     let revision: Int?
@@ -59,7 +61,7 @@ struct BoardImage: View {
     }
 
     private func renderPreview() async {
-        guard let client = appState.client else { return }
+        guard let client = shareLinkClient ?? appState.client else { return }
         let renders = BoardRenders(client: client, fileID: fileID, revision: revision,
                                    profileID: appState.profile?.id ?? UUID().uuidString.lowercased(),
                                    teamID: teamID)

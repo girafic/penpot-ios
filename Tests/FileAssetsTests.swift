@@ -185,4 +185,20 @@ final class FileAssetsTests: XCTestCase {
         XCTAssertEqual(StoredAccount(id: "b", server: URL(string: "http://localhost:3450")!).serverLabel, "localhost:3450")
         XCTAssertEqual(account.serverLabel, "design.penpot.app")
     }
+
+    /// The subtitle under the screens' titles: the server, or the email where it is the
+    /// server that two accounts share.
+    func testDistinction() {
+        let saas = URL(string: "https://design.penpot.app")!
+        let work = StoredAccount(id: "a", server: saas, email: "work@example.com")
+        let own = StoredAccount(id: "b", server: URL(string: "http://localhost:3450")!, email: "work@example.com")
+        XCTAssertEqual(work.distinction(among: [work, own]), "design.penpot.app", "The same email on two servers.")
+        XCTAssertEqual(own.distinction(among: [work, own]), "localhost:3450")
+
+        let home = StoredAccount(id: "c", server: URL(string: "https://DESIGN.penpot.app")!, email: "home@example.com")
+        XCTAssertEqual(work.distinction(among: [work, own, home]), "work@example.com", "Two accounts on one server.")
+        XCTAssertEqual(own.distinction(among: [work, own, home]), "localhost:3450")
+        XCTAssertEqual(StoredAccount(id: "d", server: saas).distinction(among: [work]), "design.penpot.app",
+                       "Without an email the server still says something.")
+    }
 }

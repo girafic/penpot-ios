@@ -130,7 +130,66 @@ final class AppState {
         SessionStore.restoreCookie(for: account.server)
     }
 
+    // MARK: Links
+
+    /// A Penpot link to open (``PenpotLink``): the dashboard takes it once the screens of
+    /// its account are up, after an account switch too.
+    var pendingLink: PenpotLink?
+    /// A link to a server none of the accounts is on: the user decides (add one, or the
+    /// browser).
+    var unopenableLink: PenpotLink?
+    /// A share link no account can open the file of: what it shares, for anyone
+    /// (``SharedLinkView``), over whatever is on screen.
+    var sharedLink: PenpotLink?
+
+    /// Opens a Penpot link with the account it belongs to: the active one when it is on the
+    /// link's server, else another one there (signed in, preferably), switched to.
+    func open(_ link: PenpotLink) async {
+        // Also before `bootstrap()` has run: a link can be what launched the app.
+        let onServer = SessionStore.accounts.filter { StoredAccount.sameServer($0.server, link.server) }
+        if link.shareID != nil {
+            await openShareLink(link, accounts: onServer)
+        } else if onServer.contains(where: { $0.id == SessionStore.activeAccountID }) {
+            pendingLink = link
+        } else if let other = onServer.first(where: SessionStore.isSignedIn) ?? onServer.first {
+            pendingLink = link
+            await switchAccount(to: other.id)
+        } else {
+            unopenableLink = link
+        }
+    }
+
+    /// A share link plays for anyone who has it, while the file itself opens only for its
+    /// team. An account signed in on the link's server that can read the file opens it the
+    /// usual way (boards, comments, Inspect), the active one first; else the link's own
+    /// view, without an account.
+    private func openShareLink(_ link: PenpotLink, accounts: [StoredAccount]) async {
+        let activeID = SessionStore.activeAccountID
+        let signedIn = accounts.filter(SessionStore.isSignedIn)
+        if let fileID = link.fileID {
+            for account in signedIn.filter({ $0.id == activeID }) + signedIn.filter({ $0.id != activeID }) {
+                // The active session's cookie may have been renewed since it was stored.
+                let token = account.id == activeID
+                    ? SessionStore.sessionCookieValue(for: account.server) ?? SessionStore.token(for: account.id)
+                    : SessionStore.token(for: account.id)
+                guard let token,
+                      await PenpotClient(baseURL: account.server).canRead(fileID: fileID, token: token) else { continue }
+                pendingLink = link
+                if account.id != activeID { await switchAccount(to: account.id) }
+                return
+            }
+        }
+        sharedLink = link
+    }
+
     // MARK: Accounts
+
+    /// The screens' subtitle (`accountSubtitle()`): what tells the active account apart
+    /// from the others. Nil with a single account, which needs no telling apart.
+    var accountSubtitle: String? {
+        guard accounts.count > 1, let active = accounts.first(where: { $0.id == accountID }) else { return nil }
+        return active.distinction(among: accounts)
+    }
 
     /// Makes another account the active one, without a new login when it is still signed
     /// in; one the server signed out opens the login form, filled in for it.

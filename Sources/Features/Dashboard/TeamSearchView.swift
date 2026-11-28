@@ -95,6 +95,7 @@ struct TeamSearchView: View {
         content
             .penpotPageBackground()
             .navigationTitle("Search files")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText,
                         isPresented: $isSearchPresented,

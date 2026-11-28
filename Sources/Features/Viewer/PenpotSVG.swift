@@ -90,6 +90,9 @@ enum PenpotSVG {
         let server: URL
         /// Team fonts the texts may use (`get-font-variants`), see ``customFontIDs``.
         var customFonts: [FontVariant] = []
+        /// A share link's id, for a page it shares (``SharedFile``): Penpot ≥ 2.18 serves a
+        /// file's images only to those who may read the file, a link's viewers by this id.
+        var shareID: String?
 
         init(pageJSON: Data, server: URL) throws {
             objects = try parseObjects(pageJSON).objects
@@ -120,7 +123,7 @@ enum PenpotSVG {
                 return drawing(layerOf: boardID, fixed: fixedLayer, layout: layout)
             }
             if let island = islandsByID[id] {
-                return Writer(objects: objects, server: server, customFonts: customFonts,
+                return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID,
                               tracksBackdrop: hasBackgroundBlur, layout: layout)
                     .document(ids: island.shapeIDs, bounds: island.bounds, boards: [:])
             }
@@ -130,13 +133,13 @@ enum PenpotSVG {
             guard shape.string("type") == "frame" else {
                 let bounds = Writer.visualBounds(shape, objects: objects)
                 guard bounds.width > 0, bounds.height > 0 else { return nil }
-                return Writer(objects: objects, server: server, customFonts: customFonts,
+                return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID,
                               tracksBackdrop: hasBackgroundBlur, layout: layout)
                     .document(ids: [id], bounds: bounds, boards: [:])
             }
             let rect = Writer.selrect(shape)
             guard rect.width > 0, rect.height > 0 else { return nil }
-            return Writer(objects: objects, server: server, customFonts: customFonts,
+            return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID,
                           documentBoard: id, tracksBackdrop: hasBackgroundBlur, layout: layout)
                 .document(ids: [id], bounds: rect, boards: [id: rect])
         }
@@ -179,7 +182,7 @@ enum PenpotSVG {
             guard rect.width > 0, rect.height > 0 else { return nil }
             let fixedIDs = fixedScrollIDs(board: id)
             if fixed {
-                return Writer(objects: objects, server: server, customFonts: customFonts,
+                return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID,
                               documentBoard: id, tracksBackdrop: hasBackgroundBlur, layout: layout)
                     .document(ids: fixedIDs, bounds: rect, boards: [:])
             }
@@ -192,7 +195,7 @@ enum PenpotSVG {
                 parent["shapes"] = (parent.array("shapes") as? [String] ?? []).filter { !dropped.contains($0) }
                 trimmed[parentID] = parent
             }
-            return Writer(objects: trimmed, server: server, customFonts: customFonts,
+            return Writer(objects: trimmed, server: server, customFonts: customFonts, shareID: shareID,
                           documentBoard: id, tracksBackdrop: hasBackgroundBlur, layout: layout)
                 .document(ids: [id], bounds: rect, boards: [id: rect])
         }
@@ -217,7 +220,7 @@ enum PenpotSVG {
         /// everything else at its stored offset. See ``layout(measured:board:)``.
         func layoutProbe(board id: String) -> String? {
             guard let root = layoutRoot(id) else { return nil }
-            return Writer(objects: objects, server: server, customFonts: customFonts).layoutProbe(board: root)
+            return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID).layoutProbe(board: root)
         }
 
         /// The board, or for an island a group holding its shapes.
@@ -256,7 +259,7 @@ enum PenpotSVG {
                 if shape.string("type") == "frame" { boards[id] = Writer.selrect(shape) }
             }
             if bounds.isNull { bounds = CGRect(x: 0, y: 0, width: 1, height: 1) }
-            return Writer(objects: objects, server: server, customFonts: customFonts,
+            return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID,
                           tracksBackdrop: hasBackgroundBlur)
                 .document(ids: rootChildren, bounds: bounds.insetBy(dx: -32, dy: -32).integral, boards: boards)
         }
@@ -438,6 +441,8 @@ private final class Writer {
     let objects: [String: JSON]
     let server: URL
     let customFonts: [FontVariant]
+    /// A share link's id, which the file's images need for its viewers (``PenpotSVG/Page/shareID``).
+    let shareID: String?
     /// The board whose rect is the whole document, if any.
     let documentBoard: String?
     private let tracksBackdrop: Bool
@@ -457,8 +462,8 @@ private final class Writer {
     /// The move of the shape being written, which its children's moves are relative to.
     private var currentMove = CGPoint.zero
 
-    init(objects: [String: JSON], server: URL, customFonts: [FontVariant], documentBoard: String? = nil,
-         tracksBackdrop: Bool = false, layout: [String: CGRect] = [:]) {
+    init(objects: [String: JSON], server: URL, customFonts: [FontVariant], shareID: String? = nil,
+         documentBoard: String? = nil, tracksBackdrop: Bool = false, layout: [String: CGRect] = [:]) {
         var objects = objects
         var moves: [String: CGPoint] = [:]
         for (id, measured) in layout {
@@ -479,6 +484,7 @@ private final class Writer {
         self.moves = moves
         self.server = server
         self.customFonts = customFonts
+        self.shareID = shareID
         self.documentBoard = documentBoard
         self.tracksBackdrop = tracksBackdrop
     }
@@ -492,6 +498,12 @@ private final class Writer {
         var text = server.absoluteString
         while text.hasSuffix("/") { text.removeLast() }
         return text
+    }
+
+    /// An image of the file (`/assets/by-file-media-id/`), with the share link's id where
+    /// the page is a link's: as Penpot's viewer asks for them (`resolve-file-media`).
+    private func mediaURL(_ id: String) -> String {
+        "\(base)/assets/by-file-media-id/\(id)" + (shareID.map { "?share-id=\($0)" } ?? "")
     }
 
     // MARK: Document
@@ -734,7 +746,7 @@ private final class Writer {
         var out = "<g id=\"shape-\(id)\"\(Self.wrapperStyle(shape))><defs>\(fill.defs)\(filters.defs)</defs>"
         var fills = geometry(shape, attributes: svgAttributes + fill.styleAttribute)
         if type == "image", let image = shape.object("metadata"), let imageID = image.string("id") {
-            fills += "<image href=\"\(base)/assets/by-file-media-id/\(imageID)\" x=\"\(num(rect.minX))\" y=\"\(num(rect.minY))\" width=\"\(num(rect.width))\" height=\"\(num(rect.height))\" preserveAspectRatio=\"none\"\(Self.transformAttribute(shape))/>"
+            fills += "<image href=\"\(mediaURL(imageID))\" x=\"\(num(rect.minX))\" y=\"\(num(rect.minY))\" width=\"\(num(rect.width))\" height=\"\(num(rect.height))\" preserveAspectRatio=\"none\"\(Self.transformAttribute(shape))/>"
         }
         let strokes = { (filter: String?) in
             self.strokes(shape, rid: rid, filter: filter) { attributes, withTransform in
@@ -788,7 +800,7 @@ private final class Writer {
             let opacity = fill.number("fillOpacity") ?? 1
             if let image = fill.object("fillImage"), let imageID = image.string("id") {
                 let keep = image.flag("keepAspectRatio")
-                layers += "<image href=\"\(base)/assets/by-file-media-id/\(imageID)\" x=\"0\" y=\"0\" width=\"\(num(box.width))\" height=\"\(num(box.height))\" opacity=\"\(num(opacity))\" preserveAspectRatio=\"\(keep ? "xMidYMid slice" : "none")\"/>"
+                layers += "<image href=\"\(mediaURL(imageID))\" x=\"0\" y=\"0\" width=\"\(num(box.width))\" height=\"\(num(box.height))\" opacity=\"\(num(opacity))\" preserveAspectRatio=\"\(keep ? "xMidYMid slice" : "none")\"/>"
             } else if let gradient = fill.object("fillColorGradient") {
                 let gradientID = "fill-color-gradient-\(rid)-\(index)"
                 defs += Self.gradient(gradient, id: gradientID)

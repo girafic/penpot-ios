@@ -19,9 +19,10 @@ struct LoginView: View {
     @State private var showRegister = false
     @State private var showRecovery = false
 
-    init(isAddingAccount: Bool = false) {
+    /// `server` fills in the server, for a link to one the app has no account on.
+    init(isAddingAccount: Bool = false, server: URL? = nil) {
         self.isAddingAccount = isAddingAccount
-        let server = isAddingAccount ? nil : SessionStore.serverURL
+        let server = server ?? (isAddingAccount ? nil : SessionStore.serverURL)
         _serverString = State(initialValue: (server ?? SessionStore.defaultServerURL).absoluteString)
         _email = State(initialValue: isAddingAccount ? "" : SessionStore.email ?? "")
     }

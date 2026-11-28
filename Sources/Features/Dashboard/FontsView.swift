@@ -80,6 +80,7 @@ struct FontsView: View {
         content
             .penpotPageBackground()
             .navigationTitle("Fonts")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if canEdit {

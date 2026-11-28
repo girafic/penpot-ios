@@ -41,6 +41,7 @@ struct ProjectFilesView: View {
     var body: some View {
         content
             .navigationTitle(title)
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

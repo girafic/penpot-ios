@@ -5,14 +5,29 @@ import UIKit
 struct FileViewerView: View {
     @Environment(AppState.self) private var appState
     let file: FileListItem
+    /// The Penpot link the file was opened with (``PenpotLink``): where in it to go.
+    let link: PenpotLink?
 
     /// Changes others save while the file is open, and who else has it open.
     @State private var live: LiveFile
 
-    init(file: FileListItem) {
+    init(file: FileListItem, link: PenpotLink? = nil) {
         self.file = file
+        self.link = link
         _live = State(initialValue: LiveFile(fileID: file.id))
     }
+
+    /// What a link doesn't say: the file's name and team, from the file once it is in.
+    @State private var loadedName: String?
+    @State private var loadedTeamID: String?
+    @State private var linkFollowed = false
+    /// A board, a comment, a board to start the player on: where the link leads.
+    @State private var linkedBoard: LinkedBoard?
+    @State private var linkedThread: CommentThread?
+    @State private var viewModeStartBoardID: String?
+
+    private var fileName: String { file.name.isEmpty ? loadedName ?? "" : file.name }
+    private var teamID: String? { file.teamId ?? loadedTeamID }
 
     @State private var pages: [PenpotPageSummary] = []
     @State private var thumbnails: [String: String] = [:]
@@ -44,7 +59,7 @@ struct FileViewerView: View {
 
     var body: some View {
         content
-            .navigationTitle(file.name)
+            .navigationTitle(fileName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -74,22 +89,42 @@ struct FileViewerView: View {
             // desktop) show up as thumbnails right away.
             .fullScreenCover(item: $canvasPage, onDismiss: { Task { await load() } }) { page in
                 if let baseURL = appState.client?.baseURL {
-                    PenpotCanvasView(baseURL: baseURL, fileID: file.id, teamID: file.teamId,
-                                     pages: canvasPages, initialPageID: page.id, title: file.name)
+                    PenpotCanvasView(baseURL: baseURL, fileID: file.id, teamID: teamID,
+                                     pages: canvasPages, initialPageID: page.id, title: fileName)
                         .environment(live)
                 }
             }
             .fullScreenCover(item: $nativeCanvasPage) { page in
                 PageCanvasView(page: page, fileID: file.id, revision: revision,
-                               thumbnails: thumbnails, teamID: file.teamId,
-                               pages: shownPages, fileName: file.name)
+                               thumbnails: thumbnails, teamID: teamID,
+                               pages: shownPages, fileName: fileName)
                     .environment(live)
             }
-            .fullScreenCover(item: $viewModePage) { page in
-                PrototypePlayerView(fileID: file.id, teamID: file.teamId, revision: revision,
+            .fullScreenCover(item: $viewModePage, onDismiss: { viewModeStartBoardID = nil }) { page in
+                PrototypePlayerView(fileID: file.id, teamID: teamID, revision: revision,
                                     pages: canvasPages, initialPageID: page.id,
-                                    title: file.name, thumbnails: thumbnails)
+                                    initialBoardID: viewModeStartBoardID,
+                                    title: fileName, thumbnails: thumbnails)
                     .environment(live)
+            }
+            .navigationDestination(item: $linkedBoard) { linked in
+                if let baseURL = appState.client?.baseURL {
+                    let page = shownPages.first { $0.id == linked.board.pageID }
+                    BoardDetailView(fileID: file.id,
+                                    board: linked.board,
+                                    mediaID: thumbnails[linked.board.id],
+                                    baseURL: baseURL,
+                                    revision: revision,
+                                    teamID: teamID,
+                                    pages: canvasPages,
+                                    pageBoardIDs: Set(page?.boards.map(\.id) ?? []),
+                                    pageBoards: page?.boards ?? [],
+                                    thumbnails: thumbnails)
+                        .environment(live)
+                }
+            }
+            .sheet(item: $linkedThread) { thread in
+                CommentThreadSheet(fileID: file.id, thread: thread)
             }
             .sheet(isPresented: $showShareLinks) {
                 ShareLinksSheet(fileID: file.id, fallbackPageIDs: pages.map(\.id))
@@ -97,11 +132,11 @@ struct FileViewerView: View {
             // Restore bumps revn and regenerates all thumbnails server-side — reload so
             // boards re-fetch (new media ids, so no cache invalidation needed).
             .sheet(isPresented: $showVersions) {
-                VersionsSheet(fileID: file.id, teamID: file.teamId,
+                VersionsSheet(fileID: file.id, teamID: teamID,
                               onRestored: { Task { await load() } })
             }
             .sheet(isPresented: $showFileInfo) {
-                FileInfoSheet(fileID: file.id, fileName: file.name)
+                FileInfoSheet(fileID: file.id, fileName: fileName)
             }
             .sheet(item: $exportBoardTarget) { board in
                 ExportBoardSheet(board: board) { format, scale in
@@ -222,7 +257,7 @@ struct FileViewerView: View {
                                             mediaID: thumbnails[board.id],
                                             baseURL: baseURL,
                                             revision: revision,
-                                            teamID: file.teamId,
+                                            teamID: teamID,
                                             pages: canvasPages,
                                             pageBoardIDs: Set(page.boards.map(\.id)),
                                             pageBoards: page.boards,
@@ -236,7 +271,7 @@ struct FileViewerView: View {
                                                board: board,
                                                mediaID: live.revision(of: board.id) == nil ? thumbnails[board.id] : nil,
                                                baseURL: baseURL,
-                                               teamID: file.teamId,
+                                               teamID: teamID,
                                                staleMediaID: thumbnails[board.id])
                         }
                         .buttonStyle(.plain)
@@ -302,8 +337,9 @@ struct FileViewerView: View {
 
         do {
             async let thumbsTask = client.objectThumbnails(fileID: file.id)
-            // An outline cached before the library was kept has none: load the file anew once.
-            let etag = cached?.outline.assets == nil ? nil : cached?.etag
+            // An outline cached before the library, name and project were kept has none of
+            // them: load the file anew once.
+            let etag = cached?.outline.assets == nil || cached?.outline.name == nil ? nil : cached?.etag
             switch try await client.fileOutline(id: file.id, ifNoneMatch: etag) {
             case .notModified:
                 break
@@ -315,6 +351,8 @@ struct FileViewerView: View {
                 }
             }
             thumbnails = try await thumbsTask
+            isLoading = false
+            await followLink()
         } catch {
             // A cached outline stays up (offline, server hiccup); a lone first page would
             // pass for the whole file, so it makes way for the error.
@@ -332,14 +370,74 @@ struct FileViewerView: View {
         pages = outline.pages
         revision = outline.revision
         assets = outline.assets
+        loadedName = outline.name
         live.rebase(outline.revision)
         showsFirstPageOnly = false
+        // A file opened from a link without its team: the team is the project's.
+        if teamID == nil, let projectID = outline.projectID, let client = appState.client {
+            Task { loadedTeamID = try? await client.project(id: projectID).teamId }
+        }
+    }
+
+    // MARK: Links
+
+    /// Goes where the link the file was opened with leads, once its pages are in: a
+    /// comment's thread, a board (the editor's selection, or the view mode's inspect tab),
+    /// the player at the view mode's board, or a page's canvas.
+    private func followLink() async {
+        guard let link, !linkFollowed, !pages.isEmpty, let client = appState.client else { return }
+        linkFollowed = true
+        let page = link.pageID.flatMap { id in shownPages.first { $0.id == id } }
+
+        if let commentID = link.commentID {
+            linkedThread = try? await client.commentThreads(fileID: file.id).first { $0.id == commentID }
+            if linkedThread != nil { return }
+        }
+        switch link.destination {
+        case .workspace:
+            if let boardID = link.boardIDs.first, let board = await board(boardID, pageID: link.pageID) {
+                linkedBoard = LinkedBoard(board: board)
+            } else if let page {
+                nativeCanvasPage = page
+            }
+        case .viewer(.inspect):
+            if let page, let boardID = await viewerBoardID(link, page: page),
+               let board = await board(boardID, pageID: page.id) {
+                linkedBoard = LinkedBoard(board: board)
+            }
+        case .viewer:
+            guard let page = page ?? shownPages.first(where: { !$0.boards.isEmpty }) else { return }
+            viewModeStartBoardID = await viewerBoardID(link, page: page)
+            viewModePage = page
+        case .dashboard:
+            break
+        }
+    }
+
+    /// A board by id: a root board from the outline, or a frame nested in one (what
+    /// "Copy link" makes of a selected inner board) from its page.
+    private func board(_ id: String, pageID: String?) async -> Board? {
+        if let board = shownPages.lazy.flatMap(\.boards).first(where: { $0.id == id }) { return board }
+        guard let pageID, let client = appState.client,
+              let shape = try? await client.page(fileID: file.id, pageID: pageID).objects[id],
+              let rect = shape.selrect, rect.width > 0, rect.height > 0 else { return nil }
+        return Board(id: id, pageID: pageID, name: shape.name ?? "", selrect: rect)
+    }
+
+    /// The view mode's board: its `frame-id`, or the frame at its `index` in the view
+    /// mode's list (``PenpotPage/viewerFrameIDs``), nested frames counted.
+    private func viewerBoardID(_ link: PenpotLink, page: PenpotPageSummary) async -> String? {
+        if let frameID = link.frameID { return frameID }
+        guard let index = link.index else { return nil }
+        if let root = page.viewerIndex.first(where: { $0.value == index })?.key { return root }
+        let frames = try? await appState.client?.page(fileID: file.id, pageID: page.id).viewerFrameIDs
+        return frames.flatMap { index < $0.count ? $0[index] : nil }
     }
 
     /// The way to the file's library, with what it holds.
     private func assetsRow(_ assets: FileAssets) -> some View {
         NavigationLink {
-            FileAssetsView(fileID: file.id, teamID: file.teamId, revision: revision, assets: assets,
+            FileAssetsView(fileID: file.id, teamID: teamID, revision: revision, assets: assets,
                            pages: canvasPages)
                 .environment(live)
         } label: {
@@ -403,7 +501,7 @@ struct FileViewerView: View {
         guard let client = appState.client else { return }
         isExporting = true
         defer { isExporting = false }
-        if let teamID = file.teamId {
+        if let teamID = teamID {
             await appState.resolveProfileIfNeeded(teamID: teamID)
         }
         // profile-id is only the exporter's progress pub/sub topic (not auth-checked);
@@ -453,4 +551,11 @@ private struct BoardThumbnailCard: View {
                 .lineLimit(1)
         }
     }
+}
+
+/// A board a link opens: `Board` isn't `Hashable`, which a navigation destination wants.
+private struct LinkedBoard: Hashable {
+    let board: Board
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.board.id == rhs.board.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(board.id) }
 }

@@ -212,7 +212,8 @@ final class LocalBoardRenderer {
 
     /// The parsed page, fetched once for all its boards.
     private func page(_ pageID: String, using renders: BoardRenders, revision: Int) async throws -> PenpotSVG.Page {
-        let key = "\(renders.client.baseURL.absoluteString)|\(renders.fileID)|\(pageID)|\(revision)"
+        let shareID = renders.client.shared?.shareID
+        let key = "\(renders.client.baseURL.absoluteString)|\(renders.fileID)|\(pageID)|\(revision)|\(shareID ?? "")"
         if let task = pages[key] {
             pageOrder.removeAll { $0 == key }
             pageOrder.append(key)
@@ -224,6 +225,7 @@ final class LocalBoardRenderer {
             let page = try await Task.detached(priority: .userInitiated) {
                 try PenpotSVG.Page(pageJSON: json, server: server)
             }.value
+            page.shareID = shareID
             if let teamID = renders.teamID, !page.customFontIDs.isEmpty {
                 page.customFonts = (try? await renders.client.fontVariants(teamID: teamID)) ?? []
             }

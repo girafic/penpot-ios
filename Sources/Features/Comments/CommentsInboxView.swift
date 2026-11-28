@@ -19,6 +19,7 @@ struct CommentsInboxView: View {
         content
             .penpotPageBackground()
             .navigationTitle("Comments")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !threads.isEmpty {

@@ -28,6 +28,7 @@ struct ProjectsListView: View {
         content
             .penpotPageBackground()
             .navigationTitle("Projects")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

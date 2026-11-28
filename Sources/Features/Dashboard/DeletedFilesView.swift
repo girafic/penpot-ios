@@ -42,6 +42,7 @@ struct DeletedFilesView: View {
         content
             .penpotPageBackground()
             .navigationTitle("Recently Deleted")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
             .refreshable { await load() }

@@ -51,6 +51,8 @@ struct BoardRenders: Sendable {
             if let png = image.pngData() { await renderer.store(png, for: key) }
             return image
         }
+        // The exporter needs a session: a share link's boards are drawn on the device only.
+        guard client.shared == nil else { return nil }
         let (client, fileID, profileID) = (client, fileID, profileID)
         let scale = BoardPreviewRenderer.scale(width: board.selrect.width, height: board.selrect.height)
         return await renderer.image(for: key) {
@@ -67,7 +69,7 @@ struct BoardRenders: Sendable {
             return document
         }
         // A caller that went away doesn't want the exporter's version either.
-        guard exporterFallback, !Task.isCancelled else { return nil }
+        guard exporterFallback, client.shared == nil, !Task.isCancelled else { return nil }
         let (client, fileID, profileID) = (client, fileID, profileID)
         let data = await BoardPreviewRenderer.shared.pdf(for: key(for: board, kind: .vector)) {
             try await client.exportBoard(fileID: fileID, pageID: board.pageID, boardID: board.id,

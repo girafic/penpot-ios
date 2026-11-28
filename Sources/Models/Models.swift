@@ -246,6 +246,7 @@ extension FileListItem: Hashable {
 struct PenpotFile: Decodable {
     let id: String
     let name: String
+    var projectId: String? = nil
     let revn: Int?
     let data: FileData?
 
@@ -270,7 +271,7 @@ struct PenpotFile: Decodable {
             if case .page(let page) = entry { resolved[id] = page }
         }
         let assets = data.map { FileAssets(data: $0, pages: resolved) }
-        return FileOutline(revision: revn, pages: pages, assets: assets)
+        return FileOutline(revision: revn, pages: pages, assets: assets, name: name, projectID: projectId)
     }
 
     /// page-id → fragment-id for every `pagesIndex` entry that arrived as a pointer.
@@ -293,7 +294,7 @@ struct PenpotFile: Decodable {
         for (pageID, page) in resolved {
             newIndex[pageID] = .page(page)
         }
-        return PenpotFile(id: id, name: name, revn: revn,
+        return PenpotFile(id: id, name: name, projectId: projectId, revn: revn,
                           data: data?.with(pagesIndex: newIndex) ?? FileData(pagesIndex: newIndex, pages: nil))
     }
 
@@ -341,6 +342,10 @@ struct FileOutline: Codable {
     /// The file's library. Outlines cached before it was kept have none, and are loaded
     /// anew once (``FileViewerView``).
     var assets: FileAssets? = nil
+    /// The file's name and project, which a link to the file doesn't carry
+    /// (``PenpotLink``). Outlines cached before they were kept are loaded anew once.
+    var name: String? = nil
+    var projectID: String? = nil
 }
 
 /// A page within a file, with its root-level boards in display order.

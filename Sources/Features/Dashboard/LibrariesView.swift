@@ -24,6 +24,7 @@ struct LibrariesView: View {
     var body: some View {
         content
             .navigationTitle("Libraries")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -32,6 +32,25 @@ final class PenpotSVGTests: XCTestCase {
         try XCTUnwrap(page(children, nested: nested, board: board).drawing(board: "board")).html
     }
 
+    // Penpot ≥ 2.18 serves a file's images to a share link's viewers by the link's id,
+    // as its viewer asks for them (`resolve-file-media`); an account's renders go without.
+    func testImagesCarryTheShareID() throws {
+        let image: [String: Any] = ["id": "img1", "width": 300, "height": 300, "mtype": "image/png"]
+        let children: [[String: Any]] = [
+            ["id": "qr", "type": "rect", "parentId": "board", "frameId": "board",
+             "selrect": ["x": 10, "y": 10, "width": 300, "height": 300],
+             "fills": [["fillImage": image, "fillOpacity": 1]]],
+            ["id": "photo", "type": "image", "parentId": "board", "frameId": "board",
+             "selrect": ["x": 0, "y": 0, "width": 50, "height": 50], "metadata": ["id": "img2"]],
+        ]
+        let shared = try page(children)
+        shared.shareID = "s1"
+        let html = try XCTUnwrap(shared.drawing(board: "board")).html
+        XCTAssertTrue(html.contains("https://penpot.test/assets/by-file-media-id/img1?share-id=s1"))
+        XCTAssertTrue(html.contains("https://penpot.test/assets/by-file-media-id/img2?share-id=s1"))
+        XCTAssertFalse(try svg(children).contains("share-id"))
+    }
+
     func testBoardDocumentIsExactlyTheBoard() throws {
         let drawing = try XCTUnwrap(page([]).drawing(board: "board"))
         XCTAssertEqual(drawing.origin, .zero)

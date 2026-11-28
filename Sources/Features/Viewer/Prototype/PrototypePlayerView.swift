@@ -11,6 +11,9 @@ struct PrototypePlayerView: View {
     @Environment(\.openURL) private var openURL
     @Environment(AppState.self) private var appState
     @Environment(AppSettings.self) private var settings
+    /// A share link's client (``SharedLinkView``): the pages come from it, and there are
+    /// no comments, which Penpot shares with a link's viewers only signed in.
+    @Environment(\.shareLinkClient) private var shareLinkClient
     let fileID: String
     let teamID: String?
     let revision: Int?
@@ -32,6 +35,9 @@ struct PrototypePlayerView: View {
     @State private var currentBoardID: String?
     @State private var zoom: PrototypeZoom = .fit
     @State private var isFullScreen = false
+    /// Full screen keeps the prototype inside the safe area: clear of the camera housing,
+    /// the rounded corners and the home indicator. Chosen in the ⋮ menu each time.
+    @State private var fullScreenSafeArea = false
     @State private var showsViewMode = false
     @State private var stage = PrototypeStageHandle()
     /// Penpot's thumbnails panel: the page's boards to pick from.
@@ -71,6 +77,9 @@ struct PrototypePlayerView: View {
 
     @Environment(LiveFile.self) private var live: LiveFile?
 
+    private var client: PenpotClient? { shareLinkClient ?? appState.client }
+    private var isShareLink: Bool { shareLinkClient != nil }
+
     private var currentPageName: String {
         pages.first { $0.id == selectedPageID }?.name ?? title
     }
@@ -81,7 +90,7 @@ struct PrototypePlayerView: View {
         guard let barWidth else { return false }
         return !NavigationBarFit.titleFits(currentPageName, chevron: pages.count > 1,
                                           leading: .text(.appLocalized("Done")),
-                                          trailingIcons: 2, width: barWidth)
+                                          trailingIcons: isShareLink ? 1 : 2, width: barWidth)
     }
 
     /// The page's threads, as the comment filters let them show.
@@ -118,14 +127,15 @@ struct PrototypePlayerView: View {
                 ToolbarItem(placement: .principal) { pageSwitcher }
                 // Where the page's name lacks room, comments are in the menu too, except
                 // the way out of comments mode.
-                if !compactBar || isCommenting {
+                if !isShareLink, !compactBar || isCommenting {
                     ToolbarItem(placement: .topBarTrailing) { commentsButton }
                 }
                 ToolbarItem(placement: .topBarTrailing) { optionsMenu }
             }
             .toolbar(isFullScreen ? .hidden : .visible, for: .navigationBar)
         }
-        .statusBarHidden(isFullScreen)
+        // Within the safe area the strip at the top is free anyway: the status bar stays.
+        .statusBarHidden(isFullScreen && !fullScreenSafeArea)
         .persistentSystemOverlays(isFullScreen ? .hidden : .automatic)
         .task(id: selectedPageID) { await loadPage() }
         // Someone changed the page: the model and what changed again, in place.
@@ -145,14 +155,15 @@ struct PrototypePlayerView: View {
             startBoardID = nil
         }
         .fullScreenCover(isPresented: $showsViewMode) {
-            if let baseURL = appState.client?.baseURL {
+            if let baseURL = client?.baseURL {
                 PenpotViewModeView(baseURL: baseURL, fileID: fileID, pages: pages,
                                    initialPageID: selectedPageID,
                                    initialFrameID: currentBoardID,
                                    initialIndex: currentBoardID.flatMap {
                                        model?.page.viewerFrameIDs.firstIndex(of: $0)
                                    } ?? 0,
-                                   title: title)
+                                   title: title,
+                                   shareID: client?.shared?.shareID)
             }
         }
         .sheet(item: $selectedThread) { thread in
@@ -181,6 +192,18 @@ struct PrototypePlayerView: View {
         }
     }
 
+    /// Full screen runs edge to edge unless it keeps the safe area; in the bar's layout the
+    /// stage runs under the home indicator only.
+    private var stageIgnoredEdges: Edge.Set {
+        guard isFullScreen else { return .bottom }
+        return fullScreenSafeArea ? [] : .all
+    }
+
+    private func enterFullScreen(safeArea: Bool) {
+        fullScreenSafeArea = safeArea
+        withAnimation { isFullScreen = true }
+    }
+
     private var stageArea: some View {
             ZStack {
                 Color.penpotPage.ignoresSafeArea()
@@ -205,7 +228,7 @@ struct PrototypePlayerView: View {
                                    onMoveThread: { thread, position, frameID in
                                        Task { await moveThread(thread, to: position, frameID: frameID) }
                                    })
-                        .ignoresSafeArea(edges: isFullScreen ? .all : .bottom)
+                        .ignoresSafeArea(edges: stageIgnoredEdges)
                         .task(id: model.pageID) {
                             if let start = model.startBoard(preferred: startBoardID) {
                                 stage.view?.play(model, renders: renders, from: start)
@@ -272,7 +295,7 @@ struct PrototypePlayerView: View {
     }
 
     private var renders: BoardRenders? {
-        guard let client = appState.client else { return nil }
+        guard let client else { return nil }
         // Root boards by what changed; a nested viewer frame, drawn on its own, with its page.
         var revisions: [String: Int] = [:]
         if let live, let model {
@@ -288,7 +311,7 @@ struct PrototypePlayerView: View {
     }
 
     private func reloadLivePage() async {
-        guard let client = appState.client, live?.pageRevision(selectedPageID) != nil,
+        guard let client, live?.pageRevision(selectedPageID) != nil,
               model?.pageID == selectedPageID,
               let page = try? await client.page(fileID: fileID, pageID: selectedPageID),
               !Task.isCancelled else { return }
@@ -298,7 +321,7 @@ struct PrototypePlayerView: View {
     }
 
     private func loadPage() async {
-        guard let client = appState.client else { return }
+        guard let client else { return }
         loadFailed = false
         if model?.pageID != selectedPageID { model = nil }
         currentBoardID = nil
@@ -308,7 +331,7 @@ struct PrototypePlayerView: View {
             model = PrototypeModel(pageID: selectedPageID, page: page)
         } catch {
             guard !Task.isCancelled else { return }
-            if case PenpotError.unauthorized = error { appState.logout() }
+            if case PenpotError.unauthorized = error, !isShareLink { appState.logout() }
             loadFailed = true
         }
     }
@@ -321,7 +344,7 @@ struct PrototypePlayerView: View {
     }
 
     private func loadComments() async {
-        guard let client = appState.client else { return }
+        guard !isShareLink, let client else { return }
         // "Only yours" and "Mentions" need the profile id.
         if let teamID { await appState.resolveProfileIfNeeded(teamID: teamID) }
         do {
@@ -342,7 +365,7 @@ struct PrototypePlayerView: View {
     /// Puts the pin where it was dropped at once, then saves it with the board it is on;
     /// on failure only this pin goes back.
     private func moveThread(_ thread: CommentThread, to position: Point, frameID: String) async {
-        guard let client = appState.client,
+        guard !isShareLink, let client,
               let index = threads.firstIndex(where: { $0.id == thread.id }) else { return }
         commentsTask?.cancel()
         let previous = threads[index].position
@@ -387,7 +410,8 @@ struct PrototypePlayerView: View {
                 (value: .actual, label: Text(1.0, format: .percent)),
             ])
             Divider()
-            Button { withAnimation { isFullScreen = true } } label: { Text("Full screen") }
+            Button { enterFullScreen(safeArea: false) } label: { Text("Full screen") }
+            Button { enterFullScreen(safeArea: true) } label: { Text("Full screen within safe area") }
             Button { settings.prototypeNavigation.toggle() } label: {
                 PenpotMenuCheckLabel(label: Text("Navigation buttons"), isOn: settings.prototypeNavigation)
             }
@@ -402,12 +426,14 @@ struct PrototypePlayerView: View {
                 }
             }
             Divider()
-            if compactBar && !isCommenting {
-                Button { withAnimation { isCommenting = true } } label: {
-                    PenpotMenuCheckLabel(label: Text("Comments"), isOn: false)
+            if !isShareLink {
+                if compactBar && !isCommenting {
+                    Button { withAnimation { isCommenting = true } } label: {
+                        PenpotMenuCheckLabel(label: Text("Comments"), isOn: false)
+                    }
                 }
+                Button { showsThreadList = true } label: { Text("Comments in this file") }
             }
-            Button { showsThreadList = true } label: { Text("Comments in this file") }
             if let model, !model.flows.isEmpty {
                 Section("Flow starts") {
                     ForEach(model.flows, id: \.id) { flow in

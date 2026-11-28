@@ -6,7 +6,9 @@ extension PenpotClient {
 
     /// All font variants installed for a team (`get-font-variants`).
     func fontVariants(teamID: String) async throws -> [FontVariant] {
-        try await query("get-font-variants", params: ["team-id": teamID], as: [FontVariant].self)
+        // A share link's come with its bundle: Penpot lists them only to a session.
+        if let shared { return shared.fonts }
+        return try await query("get-font-variants", params: ["team-id": teamID], as: [FontVariant].self)
     }
 
     /// The team's shared library files (`get-team-shared-files`). Reuses `FileListItem`;
@@ -32,6 +34,11 @@ extension PenpotClient {
     /// (`get-team-recent-files`), one flat array. Rows decode as `FileListItem`
     /// (search-only extras are ignored); the outer ordering is not SQL-guaranteed,
     /// so rows are re-sorted by modification date here.
+    /// One project (`get-project`): the team of a file opened from a link without one.
+    func project(id: String) async throws -> Project {
+        try await query("get-project", params: ["id": id], as: Project.self)
+    }
+
     func recentFiles(teamID: String) async throws -> [FileListItem] {
         try await query("get-team-recent-files", params: ["team-id": teamID], as: [FileListItem].self)
             .sorted { PenpotDate.sortKey($0.modifiedAt) > PenpotDate.sortKey($1.modifiedAt) }

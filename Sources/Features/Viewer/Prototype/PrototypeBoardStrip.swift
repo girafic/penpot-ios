@@ -6,6 +6,8 @@ import SwiftUI
 /// keeps the panel open, as Penpot does.
 struct PrototypeBoardStrip: View {
     @Environment(AppState.self) private var appState
+    /// A share link's client, where the board is one of its (``SharedLinkView``).
+    @Environment(\.shareLinkClient) private var shareLinkClient
     let boards: [Board]
     let currentID: String?
     let fileID: String
@@ -86,7 +88,7 @@ struct PrototypeBoardStrip: View {
 
     @ViewBuilder
     private func preview(_ board: Board) -> some View {
-        if let baseURL = appState.client?.baseURL {
+        if let baseURL = (shareLinkClient ?? appState.client)?.baseURL {
             BoardImage(fileID: fileID, revision: revision, board: board,
                        mediaID: thumbnails[board.id], baseURL: baseURL, teamID: teamID)
         }

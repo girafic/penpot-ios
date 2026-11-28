@@ -65,6 +65,7 @@ struct TeamMembersView: View {
         content
             .penpotPageBackground()
             .navigationTitle("Members")
+            .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if isAdmin {

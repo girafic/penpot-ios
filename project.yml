@@ -16,7 +16,7 @@ configFiles:
 settings:
   base:
     MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "7"
     SWIFT_VERSION: "5.9"
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: NO
@@ -81,6 +81,12 @@ targets:
           - ja
           - zh-Hans
           - zh-Hant
+        # Penpot links handed to the app by Shortcuts and other apps:
+        # viewerforpenpot://open?url=<link> (PenpotLink).
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.girafic.viewerforpenpot
+            CFBundleURLSchemes:
+              - viewerforpenpot
         # Static launch screen: the app's own mark (never Penpot's) centered on the system
         # background (both assets carry light/dark variants, so it adapts).
         UILaunchScreen:
