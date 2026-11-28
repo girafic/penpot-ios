@@ -71,8 +71,9 @@ asset-catalog JSON are deliberately excluded as noise.
   server (`StoredAccount.distinction`); the switch menu shows the same as a second line.
   The file screens leave it out (their bars are full).
   **Penpot links** come in through `viewerforpenpot://open?url=<link>` (`onOpenURL` in
-  `RootView`) and the dashboard's Open Link sheet (`OpenLinkSheet`, the system
-  `PasteButton`: no paste prompt). `AppState.open` picks the account on the link's
+  `RootView`; `PenpotLink.appURL` builds it), the dashboard's Open Link sheet
+  (`OpenLinkSheet`, the system `PasteButton`: no paste prompt) and "Share → Viewer" (the
+  `ViewerShare` extension, below). `AppState.open` picks the account on the link's
   server (switching to it) or asks (`unopenableLink`: add an account there, or the
   browser); `TeamsView.openPendingLink` pushes the team and the file
   (`FileViewerView(file:link:)`), whose `followLink` goes on to the comment's thread, the
@@ -97,6 +98,17 @@ asset-catalog JSON are deliberately excluded as noise.
   share links, versions, info). The file grid selects boards to export together (a
   page's download button, "Select" in a board's menu; `ExportBoardSheet(boards:)`).
   `Settings/AccountsSection` lists the other accounts.
+- **ShareExtension/** — "Share → Viewer" (`ViewerShare` target,
+  `io.github.girafic.viewerforpenpot.share`): the first Penpot link among what another app
+  shares (a URL, or text with one) goes to the app as `viewerforpenpot://open?url=`. A
+  share extension has no API to open its app (`NSExtensionContext.open` serves widgets
+  and iMessage apps only; `UIApplication.open` is unavailable to extensions at compile
+  time), so it reaches the `UIApplication` through the responder chain and calls
+  `openURL:options:completionHandler:` by selector. Where that fails (iOS may close it
+  one day), the link goes to the clipboard with "Open Viewer and paste it there with ↗."
+  It shares `PenpotLink`, `Typography`, `Color+Penpot` and `PenpotButtonStyle` with the
+  app, bundles the Work Sans fonts and has its own string catalog
+  (`ShareExtension/Localizable.xcstrings`; three of its four strings are the app's).
 - **Common/** — the design system (below) plus `RemoteImage`, `PenpotAvatar`, `StateViews`,
   `Typography`, `AppIcon`, `FontFileMetadata` (CoreText font sniffing).
 
@@ -572,6 +584,8 @@ After pulling or editing `project.yml`, or after **adding a file**: `xcodegen ge
 The Simulator needs no signing. For device builds, `DEVELOPMENT_TEAM` comes from the
 git-ignored `Support/Signing.local.xcconfig` (included by `Support/Signing.xcconfig`).
 The repo is public, so never commit a team ID to `project.yml`.
+The share extension has its own App ID: Xcode's automatic signing creates it and its
+profile on the first archive *in Xcode* (a command-line archive can't use the account).
 
 App Store setup:
 - **iPhone only** (`TARGETED_DEVICE_FAMILY: "1"`).
@@ -600,7 +614,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 267 tests across 23 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 268 tests across 23 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

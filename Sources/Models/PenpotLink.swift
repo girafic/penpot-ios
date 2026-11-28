@@ -139,6 +139,15 @@ struct PenpotLink: Hashable, Sendable {
 
     static let appScheme = "viewerforpenpot"
 
+    /// The link as the app takes it (``init(appURL:)``), for the share extension: the Penpot
+    /// link goes in whole, its own `&`, `=` and `#` encoded so the query keeps them.
+    var appURL: URL? {
+        guard let value = url.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else {
+            return nil
+        }
+        return URL(string: "\(Self.appScheme)://open?url=\(value)")
+    }
+
     /// The server as people write it, for messages.
     var serverLabel: String {
         guard let host = server.host else { return server.absoluteString }

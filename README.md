@@ -28,7 +28,7 @@ Penpot* ("Viewer" on the home screen) and has its own icon: an eye drawn as a ve
   in Settings, switch with a tap there or by touching and holding the avatar on the
   dashboard, without signing in again. The dashboard names the account's server under
   its title. Logging out of one leaves the others signed in.
-- **Penpot links**: paste a link copied in Penpot, a mail or a chat (the ↗ button on the
+- **Penpot links**: share one to Viewer from Mail, Messages, Safari or a chat, or paste a link copied in Penpot, a mail or a chat (the ↗ button on the
   dashboard), and the app opens its file at the board, comment, page or prototype board it
   points to, with the account on its server. A **share link** plays its prototype in the
   app's own player, without an account. Shortcuts can hand links over too:
@@ -162,7 +162,7 @@ xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-267 unit tests across 23 files: response decoding, pin geometry, transit parsing, multipart
+268 unit tests across 23 files: response decoding, pin geometry, transit parsing, multipart
 layouts, font metadata sniffing, search history and settings, the WebView scripts (run in
 JavaScriptCore), the file-outline cache, the SVG generator, the inspect CSS generator and
 layer picking, the live-update websocket messages, a file's library and design tokens
@@ -193,6 +193,7 @@ Sources/
   Localizable.xcstrings   ~510 keys × 34 languages
   Resources/   Bundled Work Sans fonts
   Assets.xcassets/  App icon, launch assets, Penpot icon set
+ShareExtension/  "Share → Viewer": hands a shared Penpot link to the app
 Tests/         23 unit-test files
 project.yml    XcodeGen project definition
 graphify-out/  Generated knowledge graph of the source (see CLAUDE.md)

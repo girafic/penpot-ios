@@ -96,6 +96,18 @@ final class PenpotLinkTests: XCTestCase {
         XCTAssertNil(PenpotLink(appURL: URL(string: "https://design.penpot.app/#/workspace?file-id=f1")!))
     }
 
+    // What the share extension hands the app: the whole link, its own query and route
+    // intact (the view mode's `&`s, a hash route's `#`).
+    func testAppURLCarriesTheWholeLink() throws {
+        for string in ["https://design.penpot.app/?screen=viewer&file-id=f1&page-id=p1&index=2&share-id=s1",
+                       "https://design.penpot.app/#/workspace?team-id=t1&file-id=f1&page-id=p1&board-id=b1&board-id=b2"] {
+            let link = try self.link(string)
+            let appURL = try XCTUnwrap(link.appURL)
+            XCTAssertEqual(appURL.scheme, PenpotLink.appScheme)
+            XCTAssertEqual(PenpotLink(appURL: appURL), link)
+        }
+    }
+
     func testLinkInText() throws {
         let text = "Have a look: https://design.penpot.app/#/workspace?file-id=f1&team-id=t1&page-id=p1 thanks!"
         let link = try XCTUnwrap(PenpotLink(text: text))

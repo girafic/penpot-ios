@@ -112,6 +112,49 @@ targets:
         # An exported PNG/JPEG goes to the share sheet, whose "Save Image" writes to Photos:
         # without this key iOS terminates the app there. Translated in InfoPlist.xcstrings.
         NSPhotoLibraryAddUsageDescription: Saves the boards you export as images to your photo library.
+    dependencies:
+      # Embedded in PlugIns: "Share → Viewer".
+      - target: ViewerShare
+
+  # "Share → Viewer": a Penpot link from any app, handed to the app (ShareExtension/).
+  ViewerShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      # Shared with the app: reading links, and the app's type, colors and buttons.
+      - path: Sources/Models/PenpotLink.swift
+      - path: Sources/Common/Typography.swift
+      - path: Sources/Common/Color+Penpot.swift
+      - path: Sources/Common/PenpotButtonStyle.swift
+      - path: Sources/Resources/Fonts
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.girafic.viewerforpenpot.share
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Viewer
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIAppFonts:
+          - WorkSans-Regular.ttf
+          - WorkSans-Medium.ttf
+          - WorkSans-SemiBold.ttf
+          - WorkSans-Bold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            # A shared web address, or text with a link in it (a message, a mail).
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
 
   PenpotiOSTests:
     type: bundle.unit-test
