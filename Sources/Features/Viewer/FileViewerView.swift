@@ -46,6 +46,9 @@ struct FileViewerView: View {
     @State private var showVersions = false
     @State private var showFileInfo = false
     @State private var exportBoardTarget: Board?
+    /// Boards picked for one export (``selectionBar``); nil when the grid isn't selecting.
+    @State private var selectedBoards: Set<String>?
+    @State private var showsExportBoards = false
     @State private var isExporting = false
     @State private var exportedDocument: ExportedDocument?
     @State private var actionError: String?
@@ -61,18 +64,23 @@ struct FileViewerView: View {
         content
             .navigationTitle(fileName)
             .navigationBarTitleDisplayMode(.inline)
+            // While picking boards, only Cancel leaves: no way back mid-selection.
+            .navigationBarBackButtonHidden(selectedBoards != nil)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showFileInfo = true } label: { AppIcon.info.image }
-                        .accessibilityLabel("File info")
+                if selectedBoards != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Cancel") { withAnimation { selectedBoards = nil } }
+                    }
+                } else {
+                    fileToolbar
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showVersions = true } label: { AppIcon.history.image }
-                        .accessibilityLabel("Version history")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showShareLinks = true } label: { AppIcon.share.image }
-                        .accessibilityLabel("Share links")
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let selectedBoards { selectionBar(selectedBoards) }
+            }
+            .sheet(isPresented: $showsExportBoards) {
+                ExportBoardSheet(boards: boardsSelected) { format, scale in
+                    Task { await exportBoards(boardsSelected, format: format, scale: scale) }
                 }
             }
             .task { await load() }
@@ -151,6 +159,53 @@ struct FileViewerView: View {
             }
     }
 
+    @ToolbarContentBuilder
+    private var fileToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showFileInfo = true } label: { AppIcon.info.image }
+                .accessibilityLabel("File info")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showVersions = true } label: { AppIcon.history.image }
+                .accessibilityLabel("Version history")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showShareLinks = true } label: { AppIcon.share.image }
+                .accessibilityLabel("Share links")
+        }
+    }
+
+    // MARK: Selecting boards
+
+    /// The picked boards in the file's order: pages first to last, each page's boards as
+    /// the grid shows them.
+    private var boardsSelected: [Board] {
+        guard let selectedBoards else { return [] }
+        return shownPages.flatMap(\.boards).filter { selectedBoards.contains($0.id) }
+    }
+
+    private func toggle(_ board: Board) {
+        guard var selection = selectedBoards else { return }
+        if selection.remove(board.id) == nil { selection.insert(board.id) }
+        selectedBoards = selection
+    }
+
+    /// How many boards are picked, and the way on to exporting them.
+    private func selectionBar(_ selection: Set<String>) -> some View {
+        HStack(spacing: 12) {
+            Text("\(selection.count) boards")
+                .font(.workSans(.subheadline, weight: .medium))
+            Spacer()
+            Button("Export") { showsExportBoards = true }
+                .buttonStyle(.penpot(.primary, size: .compact))
+                .disabled(selection.isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
     private var actionErrorAlert: Binding<Bool> {
         Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })
     }
@@ -209,6 +264,37 @@ struct FileViewerView: View {
         }
     }
 
+    /// A page's buttons beside its name: export, play, the canvas.
+    @ViewBuilder
+    private func pageActions(_ page: PenpotPageSummary) -> some View {
+        if !page.boards.isEmpty {
+            // Several boards at once: the page's boards picked, to export or leave out.
+            Button {
+                withAnimation { selectedBoards = Set(page.boards.map(\.id)) }
+            } label: {
+                AppIcon.download.image
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Export boards")
+            // As in Penpot, every page plays: one without interactions pages through
+            // its boards.
+            Button { viewModePage = page } label: {
+                AppIcon.play.image
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Play prototype")
+        }
+        // The native canvas shows boards and loose shapes alike; Penpot's own (web)
+        // canvas is one tap away from there.
+        Button {
+            nativeCanvasPage = page
+        } label: {
+            AppIcon.expand.image
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Open canvas")
+    }
+
     @ViewBuilder
     private func pageSection(_ page: PenpotPageSummary, baseURL: URL) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -220,24 +306,18 @@ struct FileViewerView: View {
                 Text("\(page.boards.count) boards")
                     .font(.workSans(.caption))
                     .foregroundStyle(.secondary)
-                // As in Penpot, every page plays: one without interactions pages through
-                // its boards.
-                if !page.boards.isEmpty {
-                    Button { viewModePage = page } label: {
-                        AppIcon.play.image
+                if let selectedBoards {
+                    if !page.boards.isEmpty {
+                        let all = page.boards.allSatisfy { selectedBoards.contains($0.id) }
+                        Button(all ? "Deselect All" : "Select All") {
+                            let ids = page.boards.map(\.id)
+                            self.selectedBoards = all ? selectedBoards.subtracting(ids) : selectedBoards.union(ids)
+                        }
+                        .buttonStyle(.penpot(.link))
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Play prototype")
+                } else {
+                    pageActions(page)
                 }
-                // The native canvas shows boards and loose shapes alike; Penpot's own (web)
-                // canvas is one tap away from there.
-                Button {
-                    nativeCanvasPage = page
-                } label: {
-                    AppIcon.expand.image
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Open canvas")
             }
 
             if page.boards.isEmpty {
@@ -251,39 +331,60 @@ struct FileViewerView: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(page.boards) { board in
-                        NavigationLink {
-                            BoardDetailView(fileID: file.id,
-                                            board: board,
-                                            mediaID: thumbnails[board.id],
-                                            baseURL: baseURL,
-                                            revision: revision,
-                                            teamID: teamID,
-                                            pages: canvasPages,
-                                            pageBoardIDs: Set(page.boards.map(\.id)),
-                                            pageBoards: page.boards,
-                                            thumbnails: thumbnails)
-                                .environment(live)
-                        } label: {
-                            // A board that changed live is drawn here: Penpot's thumbnail
-                            // shows the old one.
-                            BoardThumbnailCard(fileID: file.id,
-                                               revision: live.revision(of: board.id) ?? revision,
-                                               board: board,
-                                               mediaID: live.revision(of: board.id) == nil ? thumbnails[board.id] : nil,
-                                               baseURL: baseURL,
-                                               teamID: teamID,
-                                               staleMediaID: thumbnails[board.id])
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button { exportBoardTarget = board } label: {
-                                AppIcon.download.label("Export board…")
+                        if let selectedBoards {
+                            Button { toggle(board) } label: {
+                                boardCard(board, baseURL: baseURL)
+                                    .overlay(alignment: .topTrailing) {
+                                        SelectionMark(isOn: selectedBoards.contains(board.id))
+                                            .padding(8)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selectedBoards.contains(board.id) ? .isSelected : [])
+                        } else {
+                            NavigationLink {
+                                BoardDetailView(fileID: file.id,
+                                                board: board,
+                                                mediaID: thumbnails[board.id],
+                                                baseURL: baseURL,
+                                                revision: revision,
+                                                teamID: teamID,
+                                                pages: canvasPages,
+                                                pageBoardIDs: Set(page.boards.map(\.id)),
+                                                pageBoards: page.boards,
+                                                thumbnails: thumbnails)
+                                    .environment(live)
+                            } label: {
+                                boardCard(board, baseURL: baseURL)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button { exportBoardTarget = board } label: {
+                                    AppIcon.download.label("Export board…")
+                                }
+                                Button {
+                                    withAnimation { selectedBoards = [board.id] }
+                                } label: {
+                                    AppIcon.tick.label("Select")
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// A board in the grid. One that changed live is drawn here: Penpot's thumbnail shows
+    /// the old one.
+    private func boardCard(_ board: Board, baseURL: URL) -> some View {
+        BoardThumbnailCard(fileID: file.id,
+                           revision: live.revision(of: board.id) ?? revision,
+                           board: board,
+                           mediaID: live.revision(of: board.id) == nil ? thumbnails[board.id] : nil,
+                           baseURL: baseURL,
+                           teamID: teamID,
+                           staleMediaID: thumbnails[board.id])
     }
 
     /// Shown for a page whose only content lives directly on the canvas (outside any
@@ -497,6 +598,99 @@ struct FileViewerView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The picked boards through Penpot's exporter: a PDF with a page each, or their
+    /// images. One job per page, since the exporter renders a job's boards on the page of
+    /// its first one (`prepare-exports` groups by type and scale only); Penpot itself only
+    /// ever exports one page's selection. The pages' PDFs are joined into one; their
+    /// images come as a file per page (one board's image, or a ZIP of several). A PDF the
+    /// exporter can't make (none on the server, a server before 2.19, a timeout) is drawn
+    /// on the device instead.
+    private func exportBoards(_ boards: [Board], format: BoardExportFormat, scale: Int) async {
+        guard let client = appState.client, !boards.isEmpty else { return }
+        isExporting = true
+        defer { isExporting = false }
+        if let teamID { await appState.resolveProfileIfNeeded(teamID: teamID) }
+        let profileID = appState.profile?.id ?? UUID().uuidString.lowercased()
+        let name = fileName.isEmpty ? "Penpot" : fileName
+        var groups: [[Board]] = []
+        for board in boards {
+            if let index = groups.firstIndex(where: { $0[0].pageID == board.pageID }) {
+                groups[index].append(board)
+            } else {
+                groups.append([board])
+            }
+        }
+        do {
+            var files: [(data: Data, filename: String)] = []
+            for group in groups {
+                let page = shownPages.first { $0.id == group[0].pageID }?.name ?? ""
+                let jobName = groups.count > 1 && !page.isEmpty ? "\(name) – \(page)" : name
+                let items = group.map { PenpotClient.ExportItem(pageID: $0.pageID, boardID: $0.id, name: $0.name) }
+                files.append(try await client.exportBoards(fileID: file.id, items: items, name: jobName,
+                                                           profileID: profileID, format: format, scale: scale))
+            }
+            if format == .pdf, files.count > 1 {
+                guard let joined = BoardRenders.joined(files.map(\.data)) else { throw PenpotError.invalidResponse }
+                files = [(joined, "\(name).pdf")]
+            }
+            exportedDocument = try Self.document(files, fallbackName: "\(name).\(format.fileExtension)")
+            selectedBoards = nil
+        } catch {
+            if case PenpotError.unauthorized = error {
+                appState.logout()
+                return
+            }
+            if format == .pdf, !Task.isCancelled,
+               let data = await localDocument(of: boards, client: client, profileID: profileID),
+               let document = try? ExportedDocument.file(data: data, filename: "\(name).pdf") {
+                exportedDocument = document
+                selectedBoards = nil
+                return
+            }
+            actionError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// The exported files, ready to share: one, or several, each under its own name
+    /// (two pages may each have a "Home").
+    private static func document(_ files: [(data: Data, filename: String)],
+                                 fallbackName: String) throws -> ExportedDocument {
+        guard files.count > 1 else {
+            return try ExportedDocument.file(data: files[0].data, filename: files[0].filename,
+                                             fallbackName: fallbackName)
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var used = Set<String>()
+        var urls: [URL] = []
+        for file in files {
+            let cleaned = file.filename.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "-")
+            let url = URL(fileURLWithPath: cleaned.isEmpty ? fallbackName : cleaned)
+            var filename = url.lastPathComponent
+            var copy = 2
+            while !used.insert(filename.lowercased()).inserted {
+                filename = "\(url.deletingPathExtension().lastPathComponent) \(copy).\(url.pathExtension)"
+                copy += 1
+            }
+            let target = folder.appendingPathComponent(filename)
+            try file.data.write(to: target, options: .atomic)
+            urls.append(target)
+        }
+        return ExportedDocument(url: urls[0], more: Array(urls.dropFirst()))
+    }
+
+    /// The boards as one PDF from the documents the device draws, at the revisions the
+    /// grid shows.
+    private func localDocument(of boards: [Board], client: PenpotClient, profileID: String) async -> Data? {
+        var revisions: [String: Int] = [:]
+        for board in boards {
+            if let changed = live.revision(of: board.id) { revisions[board.id] = changed }
+        }
+        let renders = BoardRenders(client: client, fileID: file.id, revision: revision,
+                                   profileID: profileID, teamID: teamID, boardRevisions: revisions)
+        return await renders.document(of: boards)
+    }
+
     private func exportBoard(_ board: Board, format: BoardExportFormat, scale: Int) async {
         guard let client = appState.client else { return }
         isExporting = true
@@ -521,6 +715,25 @@ struct FileViewerView: View {
                 actionError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
+    }
+}
+
+/// The round mark on a board while the grid selects: Penpot's tick on the accent when
+/// it is picked, an empty ring when not.
+private struct SelectionMark: View {
+    let isOn: Bool
+
+    var body: some View {
+        ZStack {
+            Circle().fill(isOn ? Color.penpotAccent : Color(.systemBackground).opacity(0.85))
+            Circle().strokeBorder(isOn ? Color.penpotAccent : Color.penpotIconGray, lineWidth: 1.5)
+            if isOn {
+                AppIcon.tick.image(size: 16)
+                    .foregroundStyle(Color(.systemBackground))
+            }
+        }
+        .frame(width: 26, height: 26)
+        .accessibilityHidden(true)
     }
 }
 

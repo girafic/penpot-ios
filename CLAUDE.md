@@ -94,7 +94,9 @@ asset-catalog JSON are deliberately excluded as noise.
   player (`Prototype/`: `PrototypePlayerView`), Penpot's own view mode as its fallback
   (`PenpotViewModeView`), the Inspect mode (`Inspect/`), `LiveFile` (live changes and
   presence), the file's library (`Assets/FileAssetsView`) and the file sheets (export,
-  share links, versions, info). `Settings/AccountsSection` lists the other accounts.
+  share links, versions, info). The file grid selects boards to export together (a
+  page's download button, "Select" in a board's menu; `ExportBoardSheet(boards:)`).
+  `Settings/AccountsSection` lists the other accounts.
 - **Common/** — the design system (below) plus `RemoteImage`, `PenpotAvatar`, `StateViews`,
   `Typography`, `AppIcon`, `FontFileMetadata` (CoreText font sniffing).
 
@@ -348,6 +350,18 @@ with equal evidence:
 - The exporter (`/api/export`) is only the fallback now. It is scarce: 5 headless
   browsers per instance, 10 s to get one, else a 500 `~:timeout`; a 504 marks the board
   as failed for the session (`BoardPreviewRenderer`, one job at a time).
+- **Several boards in one exporter job** (`exportBoards`): images through
+  `export-shapes` (several come as a ZIP), a PDF through `export-frames` (Penpot's
+  "Export boards as PDF", joined server-side with `pdfunite`). The exporter renders a
+  job's boards on the page of its *first* export (`prepare-exports` groups by type and
+  scale only), so a board of another page times out (500, `locator.waitFor`): one job
+  per page, the pages' PDFs joined on the device (`BoardRenders.joined`), their images
+  shared as a file per page. `export-frames` needs `is-wasm` (a spec error on nil; the
+  web always sends it) and only waits for its file since 2.19; where it fails, the PDF
+  is drawn on the device (`BoardRenders.document(of:)`). One board in a job takes the
+  job's `name`, so it goes without one. The resource `uri` is built from
+  `PENPOT_PUBLIC_URI` (a devenv's `https://localhost:3449`, self-signed), so the
+  download goes to the server the app talks to (`PenpotClient.reachable(_:on:)`).
 - **Live changes come over Penpot's notification websocket** (`/ws/notifications?session-id=<uuid>`,
   `PenpotNotifications`), authenticated by the `auth-token` cookie and *not* behind
   Cloudflare's challenge on design.penpot.app (a 401 transit body without the cookie).
@@ -586,11 +600,12 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 263 tests across 23 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 267 tests across 23 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
-Penpot's link formats, a share link's bundle, and a WebKit SVG→PDF probe). No UI
+Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
+PDFs, and a WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

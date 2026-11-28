@@ -111,8 +111,10 @@ Penpot* ("Viewer" on the home screen) and has its own icon: an eye drawn as a ve
 ### Assets
 
 - **Export & import**: download a file as `.penpot` (with Penpot's library options when the
-  file uses shared libraries), import `.penpot` archives into a project, export a single board as **PNG/JPEG/WebP (1x–3x), SVG or PDF** via the share
-  sheet, and publish / unpublish a file as a shared library.
+  file uses shared libraries), import `.penpot` archives into a project, export a board as **PNG/JPEG/WebP (1x–3x), SVG or PDF** via the share
+  sheet, or **several at once** (a page's download button, or "Select" on a board): one PDF
+  with a page per board, or their images, as Penpot's own exporter makes them. Publish /
+  unpublish a file as a shared library.
 - **Font management**: upload `.ttf`/`.otf`/`.woff`/`.woff2` (family, weight and style are
   read from the file itself, chunked upload for large files), rename a family, and download
   a family as a ZIP.
@@ -160,7 +162,7 @@ xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-263 unit tests across 23 files: response decoding, pin geometry, transit parsing, multipart
+267 unit tests across 23 files: response decoding, pin geometry, transit parsing, multipart
 layouts, font metadata sniffing, search history and settings, the WebView scripts (run in
 JavaScriptCore), the file-outline cache, the SVG generator, the inspect CSS generator and
 layer picking, the live-update websocket messages, a file's library and design tokens

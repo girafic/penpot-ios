@@ -1,4 +1,5 @@
 import JavaScriptCore
+import UIKit
 import XCTest
 @testable import PenpotiOS
 
@@ -32,6 +33,84 @@ final class BoardExportTests: XCTestCase {
         XCTAssertEqual(entry["~:scale"] as? Double, 2)
         XCTAssertEqual(entry["~:suffix"] as? String, "@2x")
         XCTAssertEqual(entry["~:name"] as? String, "Board 1")
+    }
+
+    // Several boards as images: one `export-shapes` job, a ZIP named after the file.
+    func testSeveralBoardsAsImages() throws {
+        let items = [PenpotClient.ExportItem(pageID: "p1", boardID: "b1", name: "Cover"),
+                     PenpotClient.ExportItem(pageID: "p2", boardID: "b2", name: "~Agenda")]
+        let data = try PenpotClient.exportTransitBody(fileID: "f", items: items, profileID: "u",
+                                                      type: .png, scale: 2, suffix: "@2x", name: "Deck")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["~:cmd"] as? String, "~:export-shapes")
+        XCTAssertEqual(body["~:wait"] as? Bool, true)
+        XCTAssertEqual(body["~:name"] as? String, "Deck")
+        let exports = try XCTUnwrap(body["~:exports"] as? [[String: Any]])
+        XCTAssertEqual(exports.map { $0["~:object-id"] as? String }, ["~ub1", "~ub2"])
+        XCTAssertEqual(exports.map { $0["~:page-id"] as? String }, ["~up1", "~up2"])
+        XCTAssertEqual(exports[1]["~:name"] as? String, "~~Agenda")
+        XCTAssertEqual(exports[1]["~:type"] as? String, "~:png")
+        XCTAssertEqual(exports[1]["~:scale"] as? Double, 2)
+        XCTAssertEqual(exports[1]["~:suffix"] as? String, "@2x")
+    }
+
+    // Several boards as a PDF: Penpot's "Export boards as PDF" (`export-frames`), one
+    // document. Its entries carry only what its spec asks for.
+    func testSeveralBoardsAsOnePDF() throws {
+        let items = [PenpotClient.ExportItem(pageID: "p1", boardID: "b1", name: "Cover"),
+                     PenpotClient.ExportItem(pageID: "p1", boardID: "b2", name: "Agenda")]
+        let data = try PenpotClient.exportTransitBody(fileID: "f", items: items, profileID: "u",
+                                                      type: .pdf, scale: 1, suffix: "", name: "Deck")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["~:cmd"] as? String, "~:export-frames")
+        XCTAssertEqual(body["~:wait"] as? Bool, true)
+        // Without it current exporters reject the job.
+        XCTAssertEqual(body["~:is-wasm"] as? Bool, false)
+        let exports = try XCTUnwrap(body["~:exports"] as? [[String: Any]])
+        XCTAssertEqual(Set(exports[0].keys), ["~:file-id", "~:page-id", "~:object-id", "~:name"])
+        // One board alone stays a plain export of that board.
+        let single = try PenpotClient.exportTransitBody(fileID: "f", items: [items[0]], profileID: "u",
+                                                        type: .pdf, scale: 1, suffix: "", name: "Deck")
+        let singleBody = try XCTUnwrap(JSONSerialization.jsonObject(with: single) as? [String: Any])
+        XCTAssertEqual(singleBody["~:cmd"] as? String, "~:export-shapes")
+    }
+
+    // The device's own "boards as PDF": every page of every board's document, each on
+    // its own box, in order.
+    func testBoardDocumentsJoinIntoOnePDF() throws {
+        func document(_ size: CGSize) -> CGPDFDocument {
+            let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
+                context.beginPage()
+                UIColor.red.setFill()
+                context.fill(CGRect(x: 10, y: 10, width: 20, height: 20))
+            }
+            return CGPDFDocument(CGDataProvider(data: data as CFData)!)!
+        }
+        let joined = NSMutableData()
+        let context = try XCTUnwrap(CGContext(consumer: CGDataConsumer(data: joined as CFMutableData)!,
+                                              mediaBox: nil, nil))
+        XCTAssertTrue(BoardRenders.append(document(CGSize(width: 1920, height: 1080)), to: context))
+        XCTAssertTrue(BoardRenders.append(document(CGSize(width: 375, height: 812)), to: context))
+        context.closePDF()
+        let result = try XCTUnwrap(CGPDFDocument(CGDataProvider(data: joined as CFData)!))
+        XCTAssertEqual(result.numberOfPages, 2)
+        XCTAssertEqual(result.page(at: 1)?.getBoxRect(.mediaBox).size, CGSize(width: 1920, height: 1080))
+        XCTAssertEqual(result.page(at: 2)?.getBoxRect(.mediaBox).size, CGSize(width: 375, height: 812))
+
+        // The exporter's PDFs of several pages, one after the other in one document.
+        let pages = try XCTUnwrap(BoardRenders.joined([joined as Data, joined as Data]))
+        XCTAssertEqual(CGPDFDocument(CGDataProvider(data: pages as CFData)!)?.numberOfPages, 4)
+        XCTAssertNil(BoardRenders.joined([Data("not a pdf".utf8)]))
+    }
+
+    // The download goes to the server the app talks to, whatever public URI the
+    // exporter put in (a devenv's https port, a LAN address).
+    func testDownloadAddressUsesTheAppsServer() {
+        let base = URL(string: "http://localhost:3450")!
+        let uri = URL(string: "https://localhost:3449/assets/by-id/abc")!
+        XCTAssertEqual(PenpotClient.reachable(uri, on: base).absoluteString, "http://localhost:3450/assets/by-id/abc")
+        let same = URL(string: "https://design.penpot.app/assets/by-id/abc")!
+        XCTAssertEqual(PenpotClient.reachable(same, on: URL(string: "https://design.penpot.app")!), same)
     }
 
     // Leading `~`/`^` in user-controlled strings must be escaped per transit rules.

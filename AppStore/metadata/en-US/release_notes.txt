@@ -6,5 +6,6 @@ Inspect your designs, see changes as they happen, browse a file's library, switc
 • Several accounts: add accounts on design.penpot.app or your own server, and switch between them without signing in again. The dashboard shows which server you are on.
 • Penpot links: paste a link from Penpot, a mail or a chat, and the app opens the board, comment, page or prototype it points to, with the right account. Share links play right away, even without an account.
 • Present on a big screen: connect a display or use AirPlay screen mirroring, and the prototype plays there full size while you tap through it on your iPhone.
+• Export several boards at once: select them in a file, then share one PDF with a page per board, or their images.
 • Full screen within the safe area: the prototype stays clear of the Dynamic Island, and the status bar stays visible.
 • On wide screens, such as an iPhone in landscape, the board view lists the page's boards beside the board and shows Inspect next to it.

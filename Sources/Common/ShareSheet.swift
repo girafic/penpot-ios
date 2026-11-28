@@ -18,6 +18,8 @@ struct ShareSheet: UIViewControllerRepresentable {
 struct ExportedDocument: Identifiable {
     let id = UUID()
     let url: URL
+    /// More files shared along with `url` (boards of several pages, a file each).
+    var more: [URL] = []
 
     /// Writes exported bytes to a temp file. `filename` should already include its
     /// extension (the exporter returns e.g. "Board 1@2x.png"); illegal path characters
@@ -48,7 +50,7 @@ private struct FileExportPresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $document) { doc in ShareSheet(items: [doc.url]) }
+            .sheet(item: $document) { doc in ShareSheet(items: [doc.url] + doc.more) }
             .overlay {
                 if isExporting {
                     ZStack {

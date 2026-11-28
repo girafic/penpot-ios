@@ -79,6 +79,53 @@ struct BoardRenders: Sendable {
         return data.flatMap(Self.document)
     }
 
+    /// The boards as one PDF, a page each, drawn on the device: what the exporter's
+    /// "Export boards as PDF" makes, for where the exporter can't (none on a self-hosted
+    /// server, a server before 2.19, a timeout). Nil when a board can't be drawn: a PDF
+    /// missing pages would pass for the whole selection.
+    func document(of boards: [Board]) async -> Data? {
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: nil, nil) else { return nil }
+        for board in boards {
+            guard !Task.isCancelled, let document = await vector(of: board, exporterFallback: false),
+                  Self.append(document, to: context) else {
+                context.closePDF()
+                return nil
+            }
+        }
+        context.closePDF()
+        return data as Data
+    }
+
+    /// PDFs one after the other in one document, every page on its own box.
+    static func joined(_ pdfs: [Data]) -> Data? {
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: nil, nil) else { return nil }
+        for pdf in pdfs {
+            guard let document = Self.document(pdf), append(document, to: context) else {
+                context.closePDF()
+                return nil
+            }
+        }
+        context.closePDF()
+        return data as Data
+    }
+
+    /// Draws every page of `document` into a PDF context, each on its own box.
+    static func append(_ document: CGPDFDocument, to context: CGContext) -> Bool {
+        guard document.numberOfPages > 0 else { return false }
+        for index in 1...document.numberOfPages {
+            guard let page = document.page(at: index) else { return false }
+            var box = page.getBoxRect(.mediaBox)
+            context.beginPage(mediaBox: &box)
+            context.drawPDFPage(page)
+            context.endPage()
+        }
+        return true
+    }
+
     private static func document(_ data: Data) -> CGPDFDocument? {
         CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init)
     }

@@ -66,6 +66,13 @@ extension PenpotClient {
         string.hasPrefix("~") || string.hasPrefix("^") ? "~" + string : string
     }
 
+    /// One board of an export: where it is and what its file is called.
+    struct ExportItem {
+        let pageID: String
+        let boardID: String
+        let name: String
+    }
+
     /// The transit json-verbose body for a single-board export (`cmd=export-shapes`,
     /// `wait=true`). Every entry field is required by the exporter's spec (`suffix` may
     /// be empty). `profile-id` is not auth-checked — it's only the exporter's progress
@@ -73,21 +80,44 @@ extension PenpotClient {
     static func exportTransitBody(fileID: String, pageID: String, objectID: String,
                                   profileID: String, type: BoardExportFormat,
                                   scale: Double, suffix: String, name: String) throws -> Data {
-        let entry: [String: Any] = [
-            "~:file-id": transitUUID(fileID),
-            "~:page-id": transitUUID(pageID),
-            "~:object-id": transitUUID(objectID),
-            "~:type": type.transitType,
-            "~:scale": scale,
-            "~:suffix": transitString(suffix),
-            "~:name": transitString(name),
-        ]
-        let body: [String: Any] = [
+        try exportTransitBody(fileID: fileID, items: [ExportItem(pageID: pageID, boardID: objectID, name: name)],
+                              profileID: profileID, type: type, scale: scale, suffix: suffix)
+    }
+
+    /// The transit body of an exporter job over several boards, `wait=true`.
+    ///
+    /// Images go through `export-shapes`: one file per board, several of them in a ZIP
+    /// (`name` names it). A PDF goes through `export-frames`, Penpot's "Export boards as
+    /// PDF": one document, a page per board, joined on the server (`pdfunite`). Its
+    /// entries carry only what its spec asks for; it sets type, scale and suffix itself.
+    static func exportTransitBody(fileID: String, items: [ExportItem], profileID: String,
+                                  type: BoardExportFormat, scale: Double, suffix: String,
+                                  name: String? = nil) throws -> Data {
+        let frames = type == .pdf && items.count > 1
+        let entries: [[String: Any]] = items.map { item in
+            var entry: [String: Any] = [
+                "~:file-id": transitUUID(fileID),
+                "~:page-id": transitUUID(item.pageID),
+                "~:object-id": transitUUID(item.boardID),
+                "~:name": transitString(item.name),
+            ]
+            if !frames {
+                entry["~:type"] = type.transitType
+                entry["~:scale"] = scale
+                entry["~:suffix"] = transitString(suffix)
+            }
+            return entry
+        }
+        var body: [String: Any] = [
             "~:wait": true,
-            "~:cmd": "~:export-shapes",
+            "~:cmd": frames ? "~:export-frames" : "~:export-shapes",
             "~:profile-id": transitUUID(profileID),
-            "~:exports": [entry],
+            "~:exports": entries,
+            // Penpot's classic renderer, as the web sends it. Current exporters reject an
+            // `export-frames` job without it (a spec error on `is-wasm nil`).
+            "~:is-wasm": false,
         ]
+        if let name { body["~:name"] = transitString(name) }
         return try JSONSerialization.data(withJSONObject: body)
     }
 
@@ -178,24 +208,51 @@ extension PenpotClient {
                               format: .png, scale: scale, suffix: "").data
     }
 
+    /// Exports several boards in one exporter job (``exportTransitBody(fileID:items:profileID:type:scale:suffix:name:)``):
+    /// a PDF with a page per board, or the images in a ZIP named `name`. One board alone
+    /// comes as its own file. Returns the bytes and the filename.
+    ///
+    /// `export-frames` only waits for its PDF since Penpot 2.19; older servers answer at
+    /// once, without the file, which throws ``PenpotError/exporterUnavailable`` here.
+    func exportBoards(fileID: String, items: [ExportItem], name: String, profileID: String,
+                      format: BoardExportFormat, scale: Int) async throws -> (data: Data, filename: String) {
+        let effectiveScale = format.supportsScale ? max(1, scale) : 1
+        let suffix = effectiveScale > 1 ? "@\(effectiveScale)x" : ""
+        // One board keeps its own name: the job's would replace it.
+        let body = try Self.exportTransitBody(fileID: fileID, items: items, profileID: profileID,
+                                              type: format, scale: Double(effectiveScale),
+                                              suffix: suffix, name: items.count > 1 ? name : nil)
+        // One job renders every board in turn: give it far longer than a single board.
+        let (data, filename) = try await runExport(body: body, timeout: 600)
+        let single = items.count == 1 || format == .pdf
+        let fallback = items.count == 1 ? "\(items[0].name)\(suffix)" : name
+        return (data, filename ?? "\(fallback).\(single ? format.fileExtension : "zip")")
+    }
+
     /// One exporter job: renders the board and downloads the result. Returns the bytes and
     /// the server-built filename, when the response carried one.
     private func renderBoard(fileID: String, pageID: String, boardID: String, boardName: String,
                              profileID: String, format: BoardExportFormat, scale: Double,
                              suffix: String) async throws -> (data: Data, filename: String?) {
+        let body = try Self.exportTransitBody(
+            fileID: fileID, pageID: pageID, objectID: boardID, profileID: profileID,
+            type: format, scale: scale, suffix: suffix, name: boardName)
+        // Heavy boards render in headless Chromium for tens of seconds. (transportData
+        // retries a timeout once, doubling the worst case — acceptable: the retry
+        // usually hits an already-warm browser.)
+        return try await runExport(body: body, timeout: 180)
+    }
+
+    /// Sends an exporter job and downloads what it made.
+    private func runExport(body: Data, timeout: TimeInterval) async throws -> (data: Data, filename: String?) {
         var request = URLRequest(url: baseURL.appendingPathComponent("api/export"))
         request.httpMethod = "POST"
         // Content-Type is mandatory verbatim — the exporter only transit-decodes bodies
         // declared exactly as application/transit+json.
         request.setValue("application/transit+json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/transit+json", forHTTPHeaderField: "Accept")
-        // Heavy boards render in headless Chromium for tens of seconds. (transportData
-        // retries a timeout once, doubling the worst case — acceptable: the retry
-        // usually hits an already-warm browser.)
-        request.timeoutInterval = 180
-        request.httpBody = try Self.exportTransitBody(
-            fileID: fileID, pageID: pageID, objectID: boardID, profileID: profileID,
-            type: format, scale: scale, suffix: suffix, name: boardName)
+        request.timeoutInterval = timeout
+        request.httpBody = body
 
         let resource = try await sendExportRequest(request, retryOnWarmup: true)
         guard let uri = resource.uri else {
@@ -209,7 +266,7 @@ extension PenpotClient {
 
         // Fetch immediately — the tempfile asset is GC-eligible after ~10 minutes. The
         // auth-token cookie rides along automatically on the shared session.
-        var download = URLRequest(url: uri)
+        var download = URLRequest(url: Self.reachable(uri, on: baseURL))
         download.httpMethod = "GET"
         let (bytes, response) = try await transportData(for: download)
         guard let http = response as? HTTPURLResponse else { throw PenpotError.invalidResponse }
@@ -220,6 +277,19 @@ extension PenpotClient {
         default: throw PenpotError.server(status: http.statusCode,
                                           body: String(data: bytes, encoding: .utf8))
         }
+    }
+
+    /// The resource's address on the server the app talks to. The exporter builds it from
+    /// the server's public URI (`PENPOT_PUBLIC_URI`), which need not be how the app reaches
+    /// it: a devenv's https port with its own certificate, a LAN address. The path is the
+    /// server's either way (`/assets/by-id/…`, redirected to S3 where that holds the file).
+    static func reachable(_ uri: URL, on baseURL: URL) -> URL {
+        guard uri.host != baseURL.host || uri.port != baseURL.port || uri.scheme != baseURL.scheme,
+              var components = URLComponents(url: uri, resolvingAgainstBaseURL: false) else { return uri }
+        components.scheme = baseURL.scheme
+        components.host = baseURL.host
+        components.port = baseURL.port
+        return components.url ?? uri
     }
 
     private func sendExportRequest(_ request: URLRequest, retryOnWarmup: Bool) async throws -> ExportResource {
