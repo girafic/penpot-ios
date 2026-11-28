@@ -184,6 +184,12 @@ with equal evidence:
   the delegate again, without end: the app hung on the launch screen, 1,600 calls in ten
   seconds. Return `UISceneConfiguration(name: nil, sessionRole:)` for SwiftUI's own roles;
   SwiftUI fills in its delegate.
+- **A restored scene session doesn't ask `configurationForConnecting`.** iOS keeps the
+  external display's session across launches and restores it by looking its
+  configuration's name up in the Info.plist, which declares none: the scene came without
+  a delegate, the app never heard of the display (no switch in the player's menu) and
+  the display stayed black. `ExternalDisplay.start()` watches `UIScene` connect and
+  disconnect notifications (and the scenes already connected) instead.
 - **Mutate `@Observable` UI state on the main actor.** `AppState` wasn't isolated, so
   `bootstrap()` set `phase` from a background executor and the app could hang on the
   splash screen. It is `@MainActor` now; keep new observable state classes that way.
@@ -529,8 +535,11 @@ with equal evidence:
     keeps no model, no delays, no buttons, no pins. Joining mid-presentation, it gets the
     current board and overlays at once (`syncMirror`). A new board drops whatever was
     still queued. The window only shows while a player is open (and the ⋮ menu's switch,
-    `AppSettings.prototypeOnExternalDisplay`, is on); otherwise it is hidden and iOS mirrors
-    the phone. The Simulator adds a display under I/O → External Displays.
+    `AppSettings.prototypeOnExternalDisplay`, is on); otherwise the display stays black:
+    once the app holds the display's scene, iOS doesn't mirror the phone there. The
+    Simulator adds a display under I/O → External Displays; `xcrun simctl io <device>
+    screenshot --display=external` shows it, and `log show --predicate 'subsystem ==
+    "io.github.girafic.viewerforpenpot"'` its scene coming and going.
 
   Penpot's view mode stays in the menu. Traps:
   - a `CATiledLayer` draws its tiles only once on screen, so a board moving in showed
