@@ -52,6 +52,8 @@ struct FileViewerView: View {
     @State private var isExporting = false
     @State private var exportedDocument: ExportedDocument?
     @State private var actionError: String?
+    /// The search over the file's pages, boards, components, texts and layers.
+    @State private var search = FileSearchModel()
 
     private let columns = [GridItem(.adaptive(minimum: 160), spacing: 16)]
 
@@ -66,6 +68,8 @@ struct FileViewerView: View {
             .navigationBarTitleDisplayMode(.inline)
             // While picking boards, only Cancel leaves: no way back mid-selection.
             .navigationBarBackButtonHidden(selectedBoards != nil)
+            .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .automatic),
+                        prompt: Text("Search…"))
             .toolbar {
                 if selectedBoards != nil {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -218,6 +222,8 @@ struct FileViewerView: View {
             ErrorStateView(message: errorMessage) { Task { await load() } }
         } else if !hasAnyContent, assets?.isEmpty ?? true {
             emptyFileView
+        } else if let baseURL = appState.client?.baseURL, search.isSearching {
+            searchResults(baseURL: baseURL)
         } else if let baseURL = appState.client?.baseURL {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
@@ -331,48 +337,82 @@ struct FileViewerView: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(page.boards) { board in
-                        if let selectedBoards {
-                            Button { toggle(board) } label: {
-                                boardCard(board, baseURL: baseURL)
-                                    .overlay(alignment: .topTrailing) {
-                                        SelectionMark(isOn: selectedBoards.contains(board.id))
-                                            .padding(8)
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selectedBoards.contains(board.id) ? .isSelected : [])
-                        } else {
-                            NavigationLink {
-                                BoardDetailView(fileID: file.id,
-                                                board: board,
-                                                mediaID: thumbnails[board.id],
-                                                baseURL: baseURL,
-                                                revision: revision,
-                                                teamID: teamID,
-                                                pages: canvasPages,
-                                                pageBoardIDs: Set(page.boards.map(\.id)),
-                                                pageBoards: page.boards,
-                                                thumbnails: thumbnails)
-                                    .environment(live)
-                            } label: {
-                                boardCard(board, baseURL: baseURL)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button { exportBoardTarget = board } label: {
-                                    AppIcon.download.label("Export board…")
-                                }
-                                Button {
-                                    withAnimation { selectedBoards = [board.id] }
-                                } label: {
-                                    AppIcon.tick.label("Select")
-                                }
-                            }
-                        }
+                        boardTile(board, baseURL: baseURL)
                     }
                 }
             }
         }
+    }
+
+    /// A board in the grid or among the search's results: it opens, or while the grid
+    /// selects, it is picked.
+    @ViewBuilder
+    private func boardTile(_ board: Board, baseURL: URL) -> some View {
+        if let selectedBoards {
+            Button { toggle(board) } label: {
+                boardCard(board, baseURL: baseURL)
+                    .overlay(alignment: .topTrailing) {
+                        SelectionMark(isOn: selectedBoards.contains(board.id))
+                            .padding(8)
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedBoards.contains(board.id) ? .isSelected : [])
+        } else {
+            NavigationLink {
+                boardDetail(board, baseURL: baseURL)
+            } label: {
+                boardCard(board, baseURL: baseURL)
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button { exportBoardTarget = board } label: {
+                    AppIcon.download.label("Export board…")
+                }
+                Button {
+                    withAnimation { selectedBoards = [board.id] }
+                } label: {
+                    AppIcon.tick.label("Select")
+                }
+            }
+        }
+    }
+
+    /// A board's detail: a root board beside its page's others; any other (a component's
+    /// main copy, often nested) alone. With a shape, it opens in Inspect on that shape.
+    private func boardDetail(_ board: Board, baseURL: URL, inspecting shapeID: String? = nil) -> some View {
+        let page = shownPages.first { $0.id == board.pageID }
+        let isRoot = page?.boards.contains { $0.id == board.id } ?? false
+        return BoardDetailView(fileID: file.id,
+                               board: board,
+                               mediaID: thumbnails[board.id],
+                               baseURL: baseURL,
+                               revision: revision,
+                               teamID: teamID,
+                               pages: canvasPages,
+                               pageBoardIDs: Set(page?.boards.map(\.id) ?? []),
+                               pageBoards: isRoot ? page?.boards ?? [] : [],
+                               thumbnails: thumbnails,
+                               inspectShapeID: shapeID)
+            .environment(live)
+    }
+
+    /// What the search finds, searched again as the field, the index or the file change.
+    private func searchResults(baseURL: URL) -> some View {
+        FileSearchResultsView(search: search, pages: shownPages,
+                              components: assets?.components ?? [],
+                              boardTile: { boardTile($0, baseURL: baseURL) },
+                              boardDetail: { boardDetail($0, baseURL: baseURL, inspecting: $1) },
+                              openCanvas: { nativeCanvasPage = $0 })
+            .task(id: SearchRun(query: search.trimmedQuery, version: search.version, revision: revision,
+                                pages: pages.count, live: live.searchEntries)) {
+                if let client = appState.client {
+                    search.prepare(client: client, fileID: file.id, revision: revision, pages: shownPages,
+                                   live: Set(live.searchEntries.keys))
+                }
+                await search.run(pages: shownPages, components: assets?.components ?? [],
+                                 live: live.searchEntries)
+            }
     }
 
     /// A board in the grid. One that changed live is drawn here: Penpot's thumbnail shows
@@ -447,6 +487,9 @@ struct FileViewerView: View {
             case .loaded(let outline, let etag):
                 firstPage?.cancel()
                 apply(outline)
+                if let index = outline.search {
+                    search.adopt(index, server: client.baseURL, fileID: file.id)
+                }
                 if let etag {
                     cache.store(.init(etag: etag, outline: outline), server: client.baseURL, fileID: file.id)
                 }
@@ -764,6 +807,15 @@ private struct BoardThumbnailCard: View {
                 .lineLimit(1)
         }
     }
+}
+
+/// What the search's results depend on: they are searched again when it changes.
+private struct SearchRun: Equatable {
+    let query: String
+    let version: Int
+    let revision: Int?
+    let pages: Int
+    let live: [String: [FileSearchIndex.Entry]]
 }
 
 /// A board a link opens: `Board` isn't `Hashable`, which a navigation destination wants.

@@ -40,7 +40,11 @@ final class PrototypeStageView: UIView {
         didSet {
             guard isFullScreen != oldValue else { return }
             exitHold.isEnabled = isFullScreen
-            if isFullScreen { showFullScreenHint() } else { hideFullScreenHint(animated: false) }
+            if isFullScreen {
+                showHint(.appLocalized("Touch and hold with two fingers for 2 seconds to leave full screen."))
+            } else {
+                hideHint(animated: false)
+            }
         }
     }
 
@@ -66,8 +70,33 @@ final class PrototypeStageView: UIView {
     /// (``ExternalDisplay``): every board with its transition, the overlays and the
     /// scrolling follow there, drawn from the same renders. It takes no input.
     weak var mirror: PrototypeStageView? {
-        didSet { if mirror !== oldValue { syncMirror() } }
+        didSet {
+            guard mirror !== oldValue else { return }
+            syncMirror()
+            // How to point there, once, as the display joins.
+            if mirror != nil, oldValue == nil {
+                showHint(.appLocalized("Touch and hold the prototype to point at it on the external display."))
+            }
+        }
     }
+
+    /// Keynote's laser pointer: touch and hold the prototype, then move the finger. The dot
+    /// shows here and on the external display, at the same place on the board however the
+    /// two are zoomed. Penpot has none; its viewer has the mouse pointer for that.
+    private lazy var pointerHold: UILongPressGestureRecognizer = {
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(pointed(_:)))
+        hold.minimumPressDuration = 0.35
+        hold.allowableMovement = 12
+        hold.cancelsTouchesInView = false
+        hold.delegate = self
+        return hold
+    }()
+    private let laser = LaserDotView()
+    /// Where the pointer is, on the board shown: it stays there as the board scrolls.
+    private var pointerPoint: CGPoint?
+    /// What the pointer keeps from reacting while the finger moves it: the board's
+    /// scrolling and taps, the swipes.
+    private var pausedRecognizers: [UIGestureRecognizer] = []
 
     private lazy var exitHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(heldToExit(_:)))
@@ -90,7 +119,9 @@ final class PrototypeStageView: UIView {
             return swipe
         }
     }()
-    private let fullScreenHint = PaddedLabel()
+    /// A hint over the top of the stage for a few seconds: how to leave full screen, how
+    /// to point on the external display.
+    private let hint = PaddedLabel()
     private let pinLayer = PinLayerView()
     private var pinViews: [String: CommentPinTile] = [:]
     private var draggedPinID: String?
@@ -99,12 +130,58 @@ final class PrototypeStageView: UIView {
     private var nextButton: UIButton!
     private var firstButton: UIButton!
     private let counter = PaddedLabel()
-    private var controls: [UIView] { [previousButton, nextButton, firstButton, counter, fullScreenHint] }
+    private var controls: [UIView] { [previousButton, nextButton, firstButton, counter, hint] }
 
     @objc private func heldToExit(_ recognizer: UILongPressGestureRecognizer) {
         guard recognizer.state == .began, isFullScreen else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         onExitFullScreen()
+    }
+
+    @objc private func pointed(_ recognizer: UILongPressGestureRecognizer) {
+        switch recognizer.state {
+        case .began:
+            guard let current else { return }
+            // The finger points from now on: it neither scrolls nor taps the board.
+            pausedRecognizers = ([current.panGestureRecognizer]
+                                 + (current.gestureRecognizers ?? []).filter { $0 is UITapGestureRecognizer }
+                                 + swipes).filter(\.isEnabled)
+            pausedRecognizers.forEach { $0.isEnabled = false }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            point(at: recognizer.location(in: self))
+        case .changed:
+            point(at: recognizer.location(in: self))
+        default:
+            pausedRecognizers.forEach { $0.isEnabled = true }
+            pausedRecognizers = []
+            setPointer(nil)
+            mirror?.followPointer(nil)
+        }
+    }
+
+    private func point(at location: CGPoint) {
+        guard let current else { return }
+        let boardPoint = current.convert(location, toBoardFrom: self)
+        setPointer(boardPoint)
+        mirror?.followPointer(boardPoint)
+    }
+
+    /// Shows the pointer at `point` on the board shown, or takes it away.
+    private func setPointer(_ point: CGPoint?) {
+        pointerPoint = point
+        positionPointer()
+        // A mirror still waiting for its first board has nowhere to show it.
+        laser.setVisible(point != nil && current != nil)
+    }
+
+    private func positionPointer() {
+        guard let pointerPoint, let current else { return }
+        laser.center = current.convert(boardPoint: pointerPoint, to: self)
+    }
+
+    /// The presenting stage's pointer, at a point on its board; nil when it let go.
+    func followPointer(_ point: CGPoint?) {
+        setPointer(point)
     }
 
     @objc private func swiped(_ recognizer: UISwipeGestureRecognizer) {
@@ -117,6 +194,13 @@ final class PrototypeStageView: UIView {
     }
 
     override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        if recognizer === pointerHold {
+            // Not in comments mode, where a touch and hold moves a pin, nor on a button.
+            guard current != nil, !isCommenting else { return false }
+            let location = recognizer.location(in: self)
+            let buttons: [UIView] = [previousButton, nextButton, firstButton, counter]
+            return !buttons.contains { !$0.isHidden && $0.frame.contains(location) }
+        }
         guard recognizer is UISwipeGestureRecognizer else { return super.gestureRecognizerShouldBegin(recognizer) }
         guard let current, !busy else { return false }
         return current.contentSize.width <= current.bounds.width + 1
@@ -128,31 +212,33 @@ final class PrototypeStageView: UIView {
         return true
     }
 
-    private func showFullScreenHint() {
+    private func showHint(_ text: String) {
         hideHintTask?.cancel()
-        fullScreenHint.layer.removeAllAnimations()
-        fullScreenHint.alpha = 0
-        fullScreenHint.isHidden = false
-        bringSubviewToFront(fullScreenHint)
-        UIView.animate(withDuration: 0.2) { self.fullScreenHint.alpha = 1 }
+        hint.text = text
+        hint.layer.removeAllAnimations()
+        hint.alpha = 0
+        hint.isHidden = false
+        setNeedsLayout()
+        bringSubviewToFront(hint)
+        UIView.animate(withDuration: 0.2) { self.hint.alpha = 1 }
         hideHintTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
-            self?.hideFullScreenHint(animated: true)
+            self?.hideHint(animated: true)
         }
     }
 
-    private func hideFullScreenHint(animated: Bool) {
+    private func hideHint(animated: Bool) {
         hideHintTask?.cancel()
         guard animated else {
-            fullScreenHint.layer.removeAllAnimations()
-            fullScreenHint.isHidden = true
+            hint.layer.removeAllAnimations()
+            hint.isHidden = true
             return
         }
         UIView.animate(withDuration: 0.4) {
-            self.fullScreenHint.alpha = 0
+            self.hint.alpha = 0
         } completion: { finished in
-            if finished { self.fullScreenHint.isHidden = true }
+            if finished { self.hint.isHidden = true }
         }
     }
 
@@ -231,20 +317,21 @@ final class PrototypeStageView: UIView {
         counter.isUserInteractionEnabled = true
         counter.accessibilityTraits = .button
         counter.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(counterTapped)))
-        fullScreenHint.text = .appLocalized("Touch and hold with two fingers for 2 seconds to leave full screen.")
-        fullScreenHint.font = WorkSans.uiFont(for: .regular, size: 13)
-        fullScreenHint.textColor = .label
-        fullScreenHint.numberOfLines = 0
-        fullScreenHint.textAlignment = .center
-        fullScreenHint.backgroundColor = UIColor.penpotPage.withAlphaComponent(0.92)
-        fullScreenHint.layer.cornerRadius = 8
-        fullScreenHint.layer.masksToBounds = true
-        fullScreenHint.insets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
-        fullScreenHint.isUserInteractionEnabled = false
-        fullScreenHint.isHidden = true
+        hint.font = WorkSans.uiFont(for: .regular, size: 13)
+        hint.textColor = .label
+        hint.numberOfLines = 0
+        hint.textAlignment = .center
+        hint.backgroundColor = UIColor.penpotPage.withAlphaComponent(0.92)
+        hint.layer.cornerRadius = 8
+        hint.layer.masksToBounds = true
+        hint.insets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        hint.isUserInteractionEnabled = false
+        hint.isHidden = true
         addSubview(pinLayer)
         controls.forEach(addSubview)
+        addSubview(laser)
         addGestureRecognizer(exitHold)
+        addGestureRecognizer(pointerHold)
         swipes.forEach(addGestureRecognizer)
     }
 
@@ -292,7 +379,11 @@ final class PrototypeStageView: UIView {
         pinLayer.frame = bounds
         bringSubviewToFront(pinLayer)
         controls.forEach(bringSubviewToFront)
+        bringSubviewToFront(laser)
         positionPins()
+        // About a 40th of the screen: under the finger on the phone, plain to see on a TV.
+        laser.diameter = max(16, min(bounds.width, bounds.height) / 40)
+        positionPointer()
     }
 
     override func didAddSubview(_ subview: UIView) {
@@ -301,6 +392,7 @@ final class PrototypeStageView: UIView {
         if subview is BoardViewport {
             bringSubviewToFront(pinLayer)
             controls.forEach(bringSubviewToFront)
+            bringSubviewToFront(laser)
         }
     }
 
@@ -326,9 +418,9 @@ final class PrototypeStageView: UIView {
         let counterWidth = max(76, counter.intrinsicContentSize.width)
         counter.frame = CGRect(x: bounds.midX - counterWidth / 2, y: bottom, width: counterWidth, height: 38)
         let hintWidth = min(bounds.width - insets.left - insets.right - 32, 340)
-        let hintSize = fullScreenHint.sizeThatFits(CGSize(width: hintWidth, height: .greatestFiniteMagnitude))
-        fullScreenHint.frame = CGRect(x: bounds.midX - hintSize.width / 2, y: insets.top + 16,
-                                      width: hintSize.width, height: hintSize.height)
+        let hintSize = hint.sizeThatFits(CGSize(width: hintWidth, height: .greatestFiniteMagnitude))
+        hint.frame = CGRect(x: bounds.midX - hintSize.width / 2, y: insets.top + 16,
+                            width: hintSize.width, height: hintSize.height)
     }
 
     /// Shows the buttons a board has: no previous one on the first, no next one on the last,
@@ -654,6 +746,7 @@ final class PrototypeStageView: UIView {
     func viewportDidMove(_ viewport: BoardViewport) {
         guard viewport === current else { return }
         positionPins()
+        positionPointer()
         mirror?.followScroll(viewport.scrollFraction)
     }
 
@@ -1149,7 +1242,43 @@ extension PrototypeStageView: UIGestureRecognizerDelegate {
     }
 }
 
-/// A label with room around its text: the board counter and the full-screen hint.
+/// The laser pointer's dot: red with a glow and a white rim, plain on any design.
+private final class LaserDotView: UIView {
+    var diameter: CGFloat = 16 {
+        didSet {
+            guard diameter != oldValue else { return }
+            bounds.size = CGSize(width: diameter, height: diameter)
+            layer.cornerRadius = diameter / 2
+            layer.shadowRadius = diameter * 0.6
+        }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: CGRect(x: 0, y: 0, width: 16, height: 16))
+        let red = UIColor(red: 1, green: 0.17, blue: 0.13, alpha: 1)
+        backgroundColor = red
+        layer.cornerRadius = 8
+        layer.borderColor = UIColor.white.withAlphaComponent(0.9).cgColor
+        layer.borderWidth = 1.5
+        layer.shadowColor = red.cgColor
+        layer.shadowOpacity = 0.9
+        layer.shadowOffset = .zero
+        layer.shadowRadius = 10
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        alpha = 0
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func setVisible(_ visible: Bool) {
+        UIView.animate(withDuration: visible ? 0.1 : 0.25, delay: 0, options: [.beginFromCurrentState]) {
+            self.alpha = visible ? 1 : 0
+        }
+    }
+}
+
+/// A label with room around its text: the board counter and the stage's hints.
 private final class PaddedLabel: UILabel {
     var insets = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
 

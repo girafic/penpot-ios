@@ -67,8 +67,8 @@ your team uploaded come from your Penpot server.
 - **Settings:** your app preferences (appearance and language) and your last eight
   searches for each team.
 - **Caches:** rendered boards, thumbnails, avatars, and the outline of files you opened
-  (their pages, boards and names). The caches make files open faster and live in the
-  app's cache folder.
+  (their pages, boards and names), with their texts and layer names for searching in
+  them. The caches make files open and search faster and live in the app's cache folder.
 
 None of this leaves your device, except what the app sends to your Penpot server to do
 what you ask.

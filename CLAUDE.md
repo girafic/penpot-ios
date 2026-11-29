@@ -97,6 +97,8 @@ asset-catalog JSON are deliberately excluded as noise.
   presence), the file's library (`Assets/FileAssetsView`) and the file sheets (export,
   share links, versions, info). The file grid selects boards to export together (a
   page's download button, "Select" in a board's menu; `ExportBoardSheet(boards:)`).
+  The file's search (`FileSearchView`: `FileSearchModel`, `FileSearchResultsView`;
+  the index `FileSearchIndex` in `Models/FileSearch.swift`) is the grid's `.searchable`.
   `Settings/AccountsSection` lists the other accounts.
 - **ShareExtension/** — "Share → Viewer" (`ViewerShare` target,
   `io.github.girafic.viewerforpenpot.share`): the first Penpot link among what another app
@@ -263,6 +265,20 @@ with equal evidence:
   revalidates with the ETag (`If-None-Match` → 304 in ms; the ETag covers revn, vern and
   permissions). A first open shows `get-page` (first page only, under a second) while the
   whole file loads.
+- **A file's search reads the same page data.** Penpot's layers panel searches layer
+  names and text content; the app does that for the whole file, plus pages, root boards
+  and components by name. `FileSearchIndex` holds every text (the content tree's leaves,
+  `Shape.text`, decoded for text shapes only: a path's `content` is geometry) and every
+  named layer, once per root board, without the root boards (the outline has them) and
+  without what Penpot hides. It is built from `get-file` with the outline
+  (`FileOutline.search`, never encoded with it) and cached *beside* it
+  (`<file>.search.json`): Plants-app's is 150 KB to the outline's 63 KB, and the grid
+  must open from the outline alone. A 304 leaves the cached index; an outline cached
+  before the index (or an index of another revision) makes the search fetch the pages
+  one by one (`get-page`) the first time someone searches, then caches them. Pages that
+  changed live come from `LiveFile.searchEntries`. A hit opens its root board in Inspect
+  with the shape selected (`BoardDetailView(inspectShapeID:)`); one outside every board
+  opens the page canvas.
 - Board thumbnails: `get-file-object-thumbnails` is keyed by
   `"<file-id>/<page-id>/<frame-id>/frame"`; media served at `/assets/by-id/<id>`.
 - **A comment's `frame-id` depends on where it was made.** Penpot's editor takes the
@@ -540,6 +556,13 @@ with equal evidence:
     Simulator adds a display under I/O → External Displays; `xcrun simctl io <device>
     screenshot --display=external` shows it, and `log show --predicate 'subsystem ==
     "io.github.girafic.viewerforpenpot"'` its scene coming and going.
+  - **the laser pointer** (Keynote's gesture, Penpot has none): a touch and hold on the
+    stage (0.35 s; not in comments mode, not on the buttons) shows a red dot under the
+    finger and sends its *board* point to the mirror (`followPointer`), so it lands on the
+    same spot however the two screens are zoomed or scrolled. While it points, the
+    board's pan and tap recognizers and the swipes are switched off, so the finger
+    neither scrolls nor taps; they come back when it lets go. A hint names the gesture
+    when a display joins.
 
   Penpot's view mode stays in the menu. Traps:
   - a `CATiledLayer` draws its tiles only once on screen, so a board moving in showed
@@ -623,12 +646,12 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 268 tests across 23 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 274 tests across 24 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
-PDFs, and a WebKit SVG→PDF probe). No UI
+PDFs, the file's search index, and a WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

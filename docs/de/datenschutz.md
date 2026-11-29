@@ -71,8 +71,9 @@ Penpot-Server.
 - **Einstellungen:** Ihre App-Einstellungen (Erscheinungsbild und Sprache) und Ihre
   letzten acht Suchen je Team.
 - **Zwischenspeicher:** gerenderte Zeichenflächen, Vorschaubilder, Profilbilder und die
-  Gliederung geöffneter Dateien (ihre Seiten, Zeichenflächen und Namen). Der
-  Zwischenspeicher lässt Dateien schneller öffnen und liegt im Cache-Ordner der App.
+  Gliederung geöffneter Dateien (ihre Seiten, Zeichenflächen und Namen), dazu ihre Texte
+  und Ebenennamen für die Suche darin. Der Zwischenspeicher lässt Dateien schneller
+  öffnen und durchsuchen und liegt im Cache-Ordner der App.
 
 Nichts davon verlässt Ihr Gerät, außer dem, was die App an Ihren Penpot-Server sendet, um
 auszuführen, was Sie verlangen.

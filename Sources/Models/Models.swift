@@ -271,7 +271,8 @@ struct PenpotFile: Decodable {
             if case .page(let page) = entry { resolved[id] = page }
         }
         let assets = data.map { FileAssets(data: $0, pages: resolved) }
-        return FileOutline(revision: revn, pages: pages, assets: assets, name: name, projectID: projectId)
+        return FileOutline(revision: revn, pages: pages, assets: assets, name: name, projectID: projectId,
+                           search: searchIndex)
     }
 
     /// page-id → fragment-id for every `pagesIndex` entry that arrived as a pointer.
@@ -346,6 +347,14 @@ struct FileOutline: Codable {
     /// (``PenpotLink``). Outlines cached before they were kept are loaded anew once.
     var name: String? = nil
     var projectID: String? = nil
+    /// What the search finds below the boards, built from the same `get-file`. Cached
+    /// apart from the outline (``FileOutlineCache/store(search:server:fileID:)``), so
+    /// never encoded with it.
+    var search: FileSearchIndex? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case revision, pages, assets, name, projectID
+    }
 }
 
 /// A page within a file, with its root-level boards in display order.
@@ -695,11 +704,14 @@ struct Shape: Decodable {
     let componentId: String?
     /// A board holding a component's variants.
     let isVariantContainer: Bool?
+    /// What a text shape says: its content tree's text, paragraphs on lines of their own.
+    /// Nil for every other shape (a path's `content` is its geometry).
+    let text: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, type, selrect, frameId, parentId, shapes, hideInViewer, interactions,
              layout, layoutItemZIndex, hidden, fills, fixedScroll, useForThumbnail, mainInstance,
-             componentId, isVariantContainer
+             componentId, isVariantContainer, content
     }
 
     // Decode defensively: a single shape with an unexpected field shape (e.g. a malformed
@@ -725,6 +737,33 @@ struct Shape: Decodable {
         mainInstance = try? container.decodeIfPresent(Bool.self, forKey: .mainInstance)
         componentId = try? container.decodeIfPresent(String.self, forKey: .componentId)
         isVariantContainer = try? container.decodeIfPresent(Bool.self, forKey: .isVariantContainer)
+        text = type == "text" ? (try? container.decodeIfPresent(TextNode.self, forKey: .content))?.text : nil
+    }
+}
+
+/// A node of a text's content tree (`root` → `paragraph-set` → `paragraph` → leaves with
+/// the `text`): only the text is read.
+private struct TextNode: Decodable {
+    let text: String?
+    let children: [TextNode]?
+    /// Paragraphs (and paragraph sets) end a line; a paragraph's leaves run on.
+    let breaks: Bool
+
+    private enum CodingKeys: String, CodingKey { case text, children, type }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try? container.decodeIfPresent(String.self, forKey: .type)
+        breaks = type == "paragraph" || type == "paragraph-set" || type == "root"
+        let children = try? container.decodeIfPresent([TextNode].self, forKey: .children)
+        self.children = children
+        guard let children else {
+            text = try? container.decodeIfPresent(String.self, forKey: .text)
+            return
+        }
+        let parts = children.compactMap(\.text).filter { !$0.isEmpty }
+        let joined = parts.joined(separator: children.contains(where: \.breaks) ? "\n" : "")
+        text = joined.isEmpty ? nil : joined
     }
 }
 

@@ -34,13 +34,28 @@ struct FileOutlineCache: Sendable {
         try? data.write(to: url, options: .atomic)
     }
 
+    /// The file's search index (``FileSearchIndex``), kept apart from the outline: it can
+    /// be megabytes, and the grid opens from the outline alone.
+    func search(server: URL, fileID: String) -> FileSearchIndex? {
+        guard let url = fileURL(server: server, fileID: fileID, suffix: ".search"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(FileSearchIndex.self, from: data)
+    }
+
+    func store(search: FileSearchIndex, server: URL, fileID: String) {
+        guard let directory, let url = fileURL(server: server, fileID: fileID, suffix: ".search"),
+              let data = try? JSONEncoder().encode(search) else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+
     func clear() {
         if let directory { try? FileManager.default.removeItem(at: directory) }
     }
 
-    private func fileURL(server: URL, fileID: String) -> URL? {
+    private func fileURL(server: URL, fileID: String, suffix: String = "") -> URL? {
         let host = server.host ?? "server"
         let port = server.port.map { "_\($0)" } ?? ""
-        return directory?.appendingPathComponent("\(host)\(port)_\(fileID).json")
+        return directory?.appendingPathComponent("\(host)\(port)_\(fileID)\(suffix).json")
     }
 }

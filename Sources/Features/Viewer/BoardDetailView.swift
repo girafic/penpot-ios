@@ -27,6 +27,9 @@ struct BoardDetailView: View {
     /// The page's boards, for the column of boards on a wide screen, with their thumbnails.
     var pageBoards: [Board] = []
     var thumbnails: [String: String] = [:]
+    /// A shape to open on in the Inspect mode: what the file's search found in the board.
+    var inspectShapeID: String? = nil
+    @State private var openedInspect = false
 
     @Environment(LiveFile.self) private var live: LiveFile?
     /// The board on screen: the one opened, until another is picked in the column.
@@ -235,6 +238,12 @@ struct BoardDetailView: View {
             }
         }
         .task { await load() }
+        .onAppear {
+            guard let inspectShapeID, !openedInspect else { return }
+            openedInspect = true
+            inspecting = true
+            inspectSelection = inspectShapeID
+        }
         .task(id: "\(current.id)|\(currentRevision ?? 0)") { await loadVector() }
         .task(id: "\(current.id)|\(currentRevision ?? 0)|\(inspecting)") { await loadInspectBoard() }
         // Penpot sends no comment events, so threads are fetched again while the board is open.

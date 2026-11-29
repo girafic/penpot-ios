@@ -35,6 +35,8 @@ final class LiveFile {
     /// The latest name and geometry of the boards of the pages fetched again.
     private var boards: [String: Board] = [:]
     private var pages: [String: (revision: Int, summary: PenpotPageSummary)] = [:]
+    /// What the search finds on the pages fetched again (``FileSearchIndex``).
+    private(set) var searchEntries: [String: [FileSearchIndex.Entry]] = [:]
     /// Each fetched page's boards' content, to tell which of them a change touched.
     private var fingerprints: [String: [String: Int]] = [:]
     /// The outline's revision: what everything not changed live is drawn at.
@@ -73,6 +75,7 @@ final class LiveFile {
         guard let revision else { return }
         boardRevisions = boardRevisions.filter { $0.value > revision }
         pages = pages.filter { $0.value.revision > revision }
+        searchEntries = searchEntries.filter { pages[$0.key] != nil }
         boards = boards.filter { entry in pages.values.contains { $0.summary.boards.contains { $0.id == entry.key } } }
     }
 
@@ -168,6 +171,7 @@ final class LiveFile {
 
     struct PageState: Sendable {
         let summary: PenpotPageSummary
+        let searchEntries: [FileSearchIndex.Entry]
         let fingerprints: [String: Int]
         /// The boards holding the shapes a change named.
         let touched: Set<String>
@@ -199,6 +203,7 @@ final class LiveFile {
         for board in changed { boardRevisions[board] = revision }
         for board in state.summary.boards { boards[board.id] = board }
         pages[pageID] = (revision, state.summary)
+        searchEntries[pageID] = state.searchEntries
         fingerprints[pageID] = state.fingerprints
     }
 
@@ -235,7 +240,7 @@ final class LiveFile {
             }
             if boardIDs.contains(current) { touched.insert(current) }
         }
-        return PageState(summary: summary,
+        return PageState(summary: summary, searchEntries: FileSearchIndex.entries(of: page),
                          fingerprints: fingerprints(of: Array(boardIDs), objects: objects),
                          touched: touched, lostShapes: lost)
     }

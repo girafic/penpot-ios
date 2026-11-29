@@ -47,6 +47,10 @@ Penpot* ("Viewer" on the home screen) and has its own icon: an eye drawn as a ve
 - **Recently edited** files surfaced on the team dashboard, newest first.
 - **File search** per team on its own screen, with recent-search history and filters
   (by project, shared libraries only).
+- **Search inside a file**: pull down on a file for its search field. It finds pages,
+  boards and components by name, and the texts and layer names inside every board, as
+  Penpot's layers panel does. A text or a layer opens its board in Inspect, the layer
+  selected. The index comes with the file's data and is cached beside it.
 - **Swipe a row** to delete, restore, remove or resend — everything is also reachable from
   the row's long-press menu.
 
@@ -91,8 +95,10 @@ Penpot* ("Viewer" on the home screen) and has its own icon: an eye drawn as a ve
   Penpot, previous / next buttons (or a swipe) and a counter page through the boards, a strip of previews jumps to any of them, and every page plays.
   Its comments mode shows the board's pins and places new comments with a tap. On a
   display connected by cable or AirPlay, the prototype plays full size on its own, without
-  the phone's bars and buttons, and follows every tap on the phone. Penpot's own view mode
-  is one menu item away.
+  the phone's bars and buttons, and follows every tap on the phone. Touch and hold the
+  prototype for a **laser pointer**: a red dot that follows the finger, on the phone and
+  on the big screen, at the same place on the board. Penpot's own view mode is one menu
+  item away.
 - **Comments**: an unread inbox across teams, read threads with author avatars, reply,
   resolve, delete, and create a brand-new comment by tapping on the board or the canvas.
   Filter threads (all / only yours / mentions, show resolved) and mention teammates with an
@@ -162,11 +168,12 @@ xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-268 unit tests across 23 files: response decoding, pin geometry, transit parsing, multipart
+274 unit tests across 24 files: response decoding, pin geometry, transit parsing, multipart
 layouts, font metadata sniffing, search history and settings, the WebView scripts (run in
 JavaScriptCore), the file-outline cache, the SVG generator, the inspect CSS generator and
 layer picking, the live-update websocket messages, a file's library and design tokens
-(references and formulas), Penpot's link formats and a share link's bundle, and WebKit probes that turn SVG into
+(references and formulas), Penpot's link formats and a share link's bundle, the file's
+search index, and WebKit probes that turn SVG into
 PDF and lay out a flex row. There are no UI tests.
 
 ## Manual test checklist
