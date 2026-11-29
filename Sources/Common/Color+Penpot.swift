@@ -95,6 +95,14 @@ extension Color {
     /// `--color-foreground-error` (`#FF3277`, both themes): error ring + message text.
     static let penpotDangerText = Color(red: 0xFF / 255, green: 0x32 / 255, blue: 0x77 / 255)
 
+    /// `--color-accent-secondary`: a component's layers in the layer list, cobalt `#1345AA`
+    /// on light, purple `#BB97D8` on dark.
+    static let penpotAccentSecondary = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0xBB / 255, green: 0x97 / 255, blue: 0xD8 / 255, alpha: 1)
+            : UIColor(red: 0x13 / 255, green: 0x45 / 255, blue: 0xAA / 255, alpha: 1)
+    })
+
     // MARK: Switch (Penpot `ds/controls/switch.scss`)
 
     /// `--color-accent-tertiary`: the track of a switch that is on — purple `#8C33EB` on

@@ -199,6 +199,62 @@ final class LiveAndInspectTests: XCTestCase {
         XCTAssertEqual(runs.last?.fills, [.init(kind: .color("#ff0000"), opacity: 0.5)])
     }
 
+    // MARK: - Inspect layers
+
+    /// Penpot's layer list: the board first, every shape's children topmost first, all
+    /// expanded until collapsed; a component's insides in its color; hidden shapes listed.
+    func testLayerRowsListTheTopmostLayerFirst() throws {
+        let board = try inspectBoard([
+            rect("bottom", parent: "board", x: 100, y: 100, w: 10, h: 10),
+            ["id": "card", "type": "frame", "name": "Card", "parentId": "board", "shapes": ["label", "icon"],
+             "componentId": "c-1", "componentRoot": true, "layout": "flex", "layoutFlexDir": "column"],
+            ["id": "label", "type": "text", "name": "Label", "parentId": "card"],
+            ["id": "icon", "type": "group", "name": "Icon", "parentId": "card", "shapes": ["dot"],
+             "maskedGroup": true],
+            ["id": "dot", "type": "circle", "name": "Dot", "parentId": "icon"],
+            rect("top", parent: "board", x: 100, y: 100, w: 10, h: 10, extra: ["hidden": true]),
+        ], boardChildren: ["bottom", "card", "top"])
+
+        let rows = board.layerRows()
+        XCTAssertEqual(rows.map(\.id), ["board", "top", "card", "icon", "dot", "label", "bottom"])
+        XCTAssertEqual(rows.map(\.depth), [0, 1, 1, 2, 3, 2, 1])
+        XCTAssertEqual(rows.filter(\.isComponent).map(\.id), ["card", "icon", "dot", "label"])
+        XCTAssertEqual(rows.filter(\.isHidden).map(\.id), ["top"])
+        XCTAssertEqual(rows.filter(\.hasChildren).map(\.id), ["board", "card", "icon"])
+
+        let collapsed = board.layerRows(collapsed: ["card", "board"])
+        XCTAssertEqual(collapsed.map(\.id), ["board", "top", "card", "bottom"], "the board can't be collapsed")
+        XCTAssertEqual(collapsed.first { $0.id == "card" }?.isExpanded, false)
+
+        XCTAssertEqual(board.layerIcon("card"), .componentCopy)
+        XCTAssertEqual(board.layerIcon("icon"), .mask)
+        XCTAssertEqual(board.layerIcon("dot"), .ellipse)
+        XCTAssertEqual(board.layerIcon("label"), .text)
+        XCTAssertEqual(board.layerIcon("bottom"), .rectangle)
+        XCTAssertEqual(board.layerIcon("board"), .board)
+    }
+
+    /// `util/shape_icon.cljs`: components by kind, layouts by direction, images in fills.
+    func testLayerIconsFollowPenpot() throws {
+        let board = try inspectBoard([
+            ["id": "main", "type": "frame", "parentId": "board", "componentId": "c", "mainInstance": true],
+            ["id": "variant", "type": "frame", "parentId": "board", "componentId": "c", "mainInstance": true,
+             "variantId": "v"],
+            ["id": "variants", "type": "frame", "parentId": "board", "isVariantContainer": true],
+            ["id": "row", "type": "frame", "parentId": "board", "layout": "flex", "layoutFlexDir": "row-reverse"],
+            ["id": "grid", "type": "frame", "parentId": "board", "layout": "grid"],
+            ["id": "photo", "type": "rect", "parentId": "board", "fills": [["fillImage": ["id": "m"]]]],
+            ["id": "union", "type": "bool", "parentId": "board", "boolType": "union"],
+            ["id": "pen", "type": "path", "parentId": "board"],
+            ["id": "svg", "type": "svg-raw", "parentId": "board"],
+        ], boardChildren: ["main", "variant", "variants", "row", "grid", "photo", "union", "pen", "svg"])
+        let icons: [String: AppIcon] = ["main": .component, "variant": .variant, "variants": .component,
+                                        "row": .flexVertical, "grid": .flexGrid, "photo": .image,
+                                        "union": .booleanUnion, "pen": .path, "svg": .image]
+        for (id, icon) in icons { XCTAssertEqual(board.layerIcon(id), icon, id) }
+        XCTAssertTrue(board.layerRows().first { $0.id == "variants" }?.isComponent == true)
+    }
+
     func testNumbersFormatLikePenpot() {
         XCTAssertEqual(InspectBoard.trim(12), "12")
         XCTAssertEqual(InspectBoard.trim(12.5), "12.5")

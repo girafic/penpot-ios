@@ -70,6 +70,21 @@ ICONS=(
   "swatches:swatches"       # a file's colors (Assets)
   "text-palette:text-palette"   # a file's typographies (Assets)
   "tokens:tokens"           # a file's design tokens (Assets)
+  # The Inspect mode's layer list: Penpot's shape icons (`util/shape_icon.cljs`).
+  "flex-horizontal:flex-horizontal"
+  "flex-vertical:flex-vertical"
+  "flex-grid:flex-grid"
+  "variant:variant"
+  "component-copy:component-copy"
+  "rectangle:rectangle"
+  "ellipse:ellipse"
+  "path:path"
+  "mask:mask"
+  "group:group"
+  "boolean-difference:boolean-difference"
+  "boolean-exclude:boolean-exclude"
+  "boolean-intersection:boolean-intersection"
+  "boolean-union:boolean-union"
 )
 
 # Icons Penpot doesn't ship, drawn in its style (16x16 grid, 1.33 stroke, round caps —

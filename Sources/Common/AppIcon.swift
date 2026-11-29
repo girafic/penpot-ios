@@ -18,7 +18,11 @@ enum AppIcon {
          chevronDown, chevronRight, duplicate, restore, unresolve, unpin,
          addComment, closeFilled, template, download, unpublish,
          leave, play, share, filter, filterActive, mention, search, code,
-         component, swatches, typography, tokens
+         component, swatches, typography, tokens,
+         // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
+         flexHorizontal, flexVertical, flexGrid, variant, componentCopy, rectangle,
+         ellipse, path, mask, group, booleanDifference, booleanExclude,
+         booleanIntersection, booleanUnion
 
     /// Template-asset name. `penpot-icons-extra` marks the ones drawn for the app.
     var assetName: String {
@@ -77,6 +81,20 @@ enum AppIcon {
         case .unpublish:    "ic-library-off"
         case .filterActive: "ic-filter-active"
         case .info:         "ic-info-i"           // Penpot's `info` is a "!"
+        case .flexHorizontal: "ic-flex-horizontal"
+        case .flexVertical: "ic-flex-vertical"
+        case .flexGrid:     "ic-flex-grid"
+        case .variant:      "ic-variant"
+        case .componentCopy: "ic-component-copy"
+        case .rectangle:    "ic-rectangle"
+        case .ellipse:      "ic-ellipse"
+        case .path:         "ic-path"
+        case .mask:         "ic-mask"
+        case .group:        "ic-group"
+        case .booleanDifference: "ic-boolean-difference"
+        case .booleanExclude: "ic-boolean-exclude"
+        case .booleanIntersection: "ic-boolean-intersection"
+        case .booleanUnion: "ic-boolean-union"
         }
     }
 

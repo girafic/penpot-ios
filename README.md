@@ -72,7 +72,8 @@ Penpot* ("Viewer" on the home screen) and has its own icon: an eye drawn as a ve
 - **Inspect**, as in Penpot's view mode: tap any layer to see its size, position and
   distances to the board's edges, its layout, fills, strokes, shadows, blur and
   typography (HEX, RGBA or HSLA), and its CSS, generated the way Penpot generates it.
-  Every value copies with a tap.
+  Every value copies with a tap. The Layers tab lists the board's layers as Penpot's
+  view mode does, topmost first, to select any of them, groups included.
 - **Assets**, as in Penpot's workspace: a file's components (drawn on the device, each
   opens like a board, Inspect included), graphics, colors and typographies (a sample in
   the real font), grouped and searchable, and its **design tokens** by set and type, with
@@ -168,7 +169,7 @@ xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-274 unit tests across 24 files: response decoding, pin geometry, transit parsing, multipart
+276 unit tests across 24 files: response decoding, pin geometry, transit parsing, multipart
 layouts, font metadata sniffing, search history and settings, the WebView scripts (run in
 JavaScriptCore), the file-outline cache, the SVG generator, the inspect CSS generator and
 layer picking, the live-update websocket messages, a file's library and design tokens

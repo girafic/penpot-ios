@@ -420,6 +420,12 @@ with equal evidence:
   property names and some titles stay English, as in Penpot. Distances are measured to
   the board (Penpot measures to the hovered shape; touch has no hover). Selection
   `--color-accent-tertiary`, distances `$pink-400` `#FF6FE0`, 11 px labels.
+  Penpot's layer sidebar (`inspect/left_sidebar.cljs`, rows of `layer_item.cljs`) is the
+  panel's first tab, `InspectLayerList`: the board, then children topmost first
+  (`shapes` reversed), all expanded until collapsed (the view mode's default), hidden
+  shapes dimmed, a component's insides in `--color-accent-secondary`, icons from
+  `util/shape_icon.cljs` (`InspectBoard.layerIcon`). A shape picked on the board opens
+  its parents and scrolls into view; a second tap on the selected row shows its Info.
 - The page canvas is native (`PageCanvasView`): boards at their selrect positions in a
   `UIScrollView`, plus **islands**: root shapes outside any board, grouped by proximity
   (`PenpotSVG.islands`) and drawn like boards (id `island-<lowest shape id>` through
@@ -646,7 +652,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 274 tests across 24 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 276 tests across 24 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

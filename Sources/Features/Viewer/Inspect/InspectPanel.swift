@@ -9,20 +9,23 @@ import UIKit
 /// section's title copies the whole section. Penpot leaves CSS property names and a few
 /// titles ("Visibility", "Layout", "Font Family", …) untranslated; so does this panel.
 ///
-/// Touch has no hover and no layers sidebar, so the path above the tabs selects a
-/// shape's parents: the only way to a group, which is never under a finger by itself.
+/// Penpot's layers sidebar (left of the board there) is the first tab here
+/// (``InspectLayerList``); the path above the tabs selects a shape's parents too. Either
+/// is the way to a group, which is never under a finger by itself.
 struct InspectPanel: View {
     let board: InspectBoard
     @Binding var selectedID: String
     let onClose: () -> Void
 
     @State private var tab: Tab = .info
+    /// The layer list's collapsed shapes, kept while another tab is open.
+    @State private var collapsedLayers: Set<String> = []
     /// Penpot's "Select color space".
     @State private var colorFormat: InspectCSS.ColorFormat = .hex
     @State private var showsCopied = false
     @State private var copiedTask: Task<Void, Never>?
 
-    enum Tab: Hashable { case info, code }
+    enum Tab: Hashable { case layers, info, code }
 
     private var shape: InspectBoard.Object { board.shape(selectedID) ?? [:] }
     private var objects: [String: InspectBoard.Object] { board.objects }
@@ -31,7 +34,8 @@ struct InspectPanel: View {
         VStack(spacing: 0) {
             header
             HStack(spacing: 12) {
-                PenpotSegmentedPicker(selection: $tab, segments: [(.info, Text("Info")), (.code, Text("Code"))])
+                PenpotSegmentedPicker(selection: $tab, segments: [(.layers, Text("Layers")), (.info, Text("Info")),
+                                                                  (.code, Text("Code"))])
                 if tab == .info {
                     Menu {
                         PenpotMenuChoices(selection: $colorFormat, options: InspectCSS.ColorFormat.allCases.map {
@@ -50,18 +54,25 @@ struct InspectPanel: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
-            ScrollView {
-                Group {
-                    switch tab {
-                    case .info: info
-                    case .code: code
-                    }
+            if tab == .layers {
+                // Keeps its place while the selection changes.
+                InspectLayerList(board: board, selectedID: $selectedID, collapsed: $collapsedLayers) {
+                    withAnimation(.easeOut(duration: 0.18)) { tab = .info }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+            } else {
+                ScrollView {
+                    Group {
+                        switch tab {
+                        case .code: code
+                        default: info
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+                }
+                // Another tab or shape starts at its top.
+                .id("\(tab)|\(selectedID)")
             }
-            // Another tab or shape starts at its top.
-            .id("\(tab)|\(selectedID)")
         }
         .background(Color.penpotPage)
         .overlay(alignment: .bottom) {

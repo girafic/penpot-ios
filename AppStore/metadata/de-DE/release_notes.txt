@@ -1,6 +1,6 @@
 Spezifikation Ihrer Designs, Suche in einer Datei, Änderungen in Echtzeit, die Bibliothek einer Datei, mehrere Konten und Links aus Penpot.
 
-• Spezifikation, wie im Ansichtsmodus von Penpot: Tippen Sie auf eine Ebene, um Größe, Position und Abstände zu sehen, dazu Flächen, Rahmen, Schatten, Weichzeichnen und Typografie sowie das CSS. Jeder Wert lässt sich mit einem Tippen kopieren.
+• Spezifikation, wie im Ansichtsmodus von Penpot: Tippen Sie auf eine Ebene, um Größe, Position und Abstände zu sehen, dazu Flächen, Rahmen, Schatten, Weichzeichnen und Typografie sowie das CSS. Jeder Wert lässt sich mit einem Tippen kopieren. Der Tab „Ebenen“ listet alle Ebenen der Zeichenfläche auf, auch Gruppen, und Sie wählen jede davon mit einem Tippen aus.
 • Suche: Ziehen Sie in einer Datei nach unten, um ihre Seiten, Zeichenflächen und Komponenten zu durchsuchen, dazu jeden Text und jeden Ebenennamen. Ein Text oder eine Ebene öffnet die Zeichenfläche in der Spezifikation, mit dieser Ebene ausgewählt.
 • Live: Solange eine Datei geöffnet ist, erscheinen Änderungen anderer in Penpot nach wenigen Sekunden, und Sie sehen, wer die Datei gerade noch geöffnet hat. Kommentare aktualisieren sich von selbst.
 • Assets: Sehen Sie die Komponenten, Grafiken, Farben und Typografien einer Datei und ihre Design-Tokens nach Set, aufgelöst für die aktiven Themes. Öffnen Sie eine Komponente wie eine Zeichenfläche, oder kopieren Sie eine Farbe, das CSS einer Typografie oder den Wert eines Tokens.

@@ -1,6 +1,6 @@
 Inspect your designs, search a file, see changes as they happen, browse a file's library, switch between accounts, and open links from Penpot.
 
-• Inspect, as in Penpot's view mode: tap any layer to see its size, position and distances, its fills, strokes, shadows, blur and typography, and its CSS. Every value copies with a tap.
+• Inspect, as in Penpot's view mode: tap any layer to see its size, position and distances, its fills, strokes, shadows, blur and typography, and its CSS. Every value copies with a tap. The Layers tab lists the board's layers, groups included, to pick any of them.
 • Search: pull down in a file to search its pages, boards and components, and every text and layer name in it. A text or layer opens its board in Inspect, with that layer selected.
 • Live: while a file is open, changes others make in Penpot appear within seconds, and you see who else has the file open. Comments refresh on their own.
 • Assets: browse a file's components, graphics, colors and typographies, and its design tokens by set, resolved for the active themes. Open a component like a board, or copy a color, a typography's CSS or a token's value.

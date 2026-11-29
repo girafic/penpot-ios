@@ -88,6 +88,87 @@ struct InspectBoard {
         return path.first == boardID ? path : [boardID] + path.filter { $0 != boardID }
     }
 
+    // MARK: - Layers
+
+    /// A row of Penpot's layer list in the view mode's Inspect (`inspect/left_sidebar.cljs`).
+    struct LayerRow: Identifiable, Equatable {
+        let id: String
+        /// The board is 0, its children 1, and so on.
+        let depth: Int
+        let hasChildren: Bool
+        let isExpanded: Bool
+        /// A component's copy or main, or a shape inside one, or a variant container:
+        /// Penpot's `type-comp`, drawn in `--color-accent-secondary`.
+        let isComponent: Bool
+        let isHidden: Bool
+    }
+
+    /// The board's layers as Penpot lists them: the board, then every shape's children with
+    /// the topmost first (`shapes` reversed). Every shape is expanded, as in the view mode,
+    /// unless `collapsed` holds it; the board can't be collapsed. Hidden shapes are listed.
+    func layerRows(collapsed: Set<String> = []) -> [LayerRow] {
+        var rows: [LayerRow] = []
+        var seen = Set<String>()
+        func walk(_ id: String, depth: Int, inComponent: Bool) {
+            guard let shape = objects[id], depth < 200, seen.insert(id).inserted else { return }
+            let children = children(of: id).filter { objects[$0] != nil }
+            // `component-tree?`: what is inside a component copy or main counts as one.
+            let componentTree = inComponent || shape["componentRoot"] as? Bool == true
+                || shape["componentId"] is String
+            let expanded = depth == 0 || !collapsed.contains(id)
+            rows.append(LayerRow(id: id, depth: depth, hasChildren: !children.isEmpty, isExpanded: expanded,
+                                 isComponent: componentTree || shape["isVariantContainer"] as? Bool == true,
+                                 isHidden: shape["hidden"] as? Bool == true))
+            guard expanded else { return }
+            for child in children.reversed() {
+                walk(child, depth: depth + 1, inComponent: componentTree)
+            }
+        }
+        walk(boardID, depth: 0, inComponent: false)
+        return rows
+    }
+
+    /// The icon Penpot's layer list gives the shape (`util/shape_icon.cljs`).
+    func layerIcon(_ id: String) -> AppIcon? {
+        guard let shape = objects[id] else { return nil }
+        if shape["componentId"] is String {
+            guard shape["mainInstance"] as? Bool == true else { return .componentCopy }
+            return shape["variantId"] is String ? .variant : .component
+        }
+        let fills = shape["fills"] as? [Any] ?? []
+        let strokes = shape["strokes"] as? [Any] ?? []
+        let hasImages = fills.contains { ($0 as? Object)?["fillImage"] != nil }
+            || strokes.contains { ($0 as? Object)?["strokeImage"] != nil }
+        switch shape["type"] as? String {
+        case "frame":
+            if shape["isVariantContainer"] as? Bool == true { return .component }
+            switch shape["layout"] as? String {
+            case "flex":
+                let direction = shape["layoutFlexDir"] as? String ?? ""
+                if direction.hasPrefix("column") { return .flexHorizontal }
+                if direction.hasPrefix("row") { return .flexVertical }
+                return .board
+            case "grid": return .flexGrid
+            default: return .board
+            }
+        case "image", "svg-raw", "svgRaw": return .image
+        case "rect", "line": return hasImages ? .image : .rectangle
+        case "circle": return hasImages ? .image : .ellipse
+        case "path": return hasImages ? .image : .path
+        case "text": return .text
+        case "group": return shape["maskedGroup"] as? Bool == true ? .mask : .group
+        case "bool":
+            switch shape["boolType"] as? String {
+            case "difference": return .booleanDifference
+            case "exclude": return .booleanExclude
+            case "intersection": return .booleanIntersection
+            case "union": return .booleanUnion
+            default: return nil
+            }
+        default: return nil
+        }
+    }
+
     // MARK: - Geometry
 
     /// The shape's four corners on the canvas (`points`, rotation included), else its rect.
