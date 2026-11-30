@@ -143,6 +143,32 @@ final class PrototypeModelTests: XCTestCase {
         XCTAssertNil(model.board("button"))
     }
 
+    /// Every board hidden in the view mode: Penpot's viewer has nothing to page through,
+    /// but the flow's start still plays (the player shows no empty state over it).
+    func testFlowStartPlaysWhenEveryBoardIsHiddenInTheViewer() throws {
+        let json = """
+        {"id": "page-1", "name": "Hidden",
+         "flows": {"f": {"id": "f", "name": "Order", "startingFrame": "menu"}},
+         "objects": {
+           "\(root)": {"id": "\(root)", "type": "frame", "shapes": ["menu", "detail"]},
+           "menu": {"id": "menu", "type": "frame", "parentId": "\(root)", "hideInViewer": true,
+                    "selrect": {"x": 0, "y": 0, "width": 390, "height": 844}},
+           "detail": {"id": "detail", "type": "frame", "parentId": "\(root)", "hideInViewer": true,
+                      "selrect": {"x": 500, "y": 0, "width": 390, "height": 844}}}}
+        """
+        let page = try JSONDecoder.penpot.decode(PenpotPage.self, from: Data(json.utf8))
+        let model = PrototypeModel(pageID: "page-1", page: page)
+        XCTAssertTrue(model.viewerBoards.isEmpty)
+        XCTAssertEqual(model.startBoard(preferred: nil), "menu")
+        XCTAssertEqual(model.startBoard(preferred: "detail"), "detail")
+
+        let noFlows = json.replacingOccurrences(
+            of: #""flows": {"f": {"id": "f", "name": "Order", "startingFrame": "menu"}},"#, with: "")
+        let bare = try JSONDecoder.penpot.decode(PenpotPage.self, from: Data(noFlows.utf8))
+        XCTAssertNil(PrototypeModel(pageID: "page-1", page: bare).startBoard(preferred: nil),
+                     "nothing to play: the empty state")
+    }
+
     // MARK: Actions
 
     func testActions() {

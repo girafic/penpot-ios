@@ -239,7 +239,10 @@ struct PrototypePlayerView: View {
                     ErrorStateView(message: .appLocalized("Couldn't load the presentation.")) {
                         Task { await loadPage() }
                     }
-                } else if let model, model.viewerBoards.isEmpty {
+                } else if model != nil, startBoard == nil {
+                    // Penpot shows this whenever every board is hidden in the view mode;
+                    // here the board played from or a flow's start still plays, so it is
+                    // only for a page with nothing to play, never over a board.
                     EmptyStateView(title: "No boards on this page", icon: .board)
                 } else if model != nil, !isRendering, renderFailed, currentBoardID == nil {
                     ErrorStateView(message: .appLocalized("Couldn't load the presentation.")) {
@@ -279,8 +282,13 @@ struct PrototypePlayerView: View {
     /// The page or a board is still loading.
     private var isLoading: Bool {
         guard !loadFailed else { return false }
-        guard let model else { return true }
-        return isRendering && !model.viewerBoards.isEmpty
+        guard model != nil else { return true }
+        return isRendering && startBoard != nil
+    }
+
+    /// Where the page starts playing; nil only when it has no board to play at all.
+    private var startBoard: String? {
+        model?.startBoard(preferred: startBoardID)
     }
 
     /// Never over the middle of the design: a small pencil in the corner the navigation
