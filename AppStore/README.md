@@ -72,7 +72,7 @@ The app links to the privacy policy too (Settings → About), as guideline 5.1.1
     - Work Sans is under the SIL Open Font License (`Sources/Resources/Fonts/OFL.txt`).
 - **Export compliance:** answered by `ITSAppUsesNonExemptEncryption: false` in the build.
 - **Copyright:** `2026` and your name.
-- **Version:** 1.1.0 (build 5), iPhone only: the native prototype player. 1.0.0 shipped as build 2 (build 1 could not import .penpot files on Penpot 2.18+).
+- **Version:** 1.2.0 (build 10), iPhone only: Inspect, search, live changes, a file's assets, several accounts, Penpot links, presenting on a big screen. 1.1.0 shipped as build 5 (the native prototype player), 1.0.0 as build 2 (build 1 could not import .penpot files on Penpot 2.18+).
 
 ## Screenshots
 
@@ -84,18 +84,25 @@ App Store Connect wants two iPhone sizes, 3–10 screenshots each per language:
 - **iPhone Duo** (outer 1398 × 2034, inner 2007 × 2853): only required from April 2027
   for builds with the iOS 27.1 SDK or later.
 
-They were taken on the
+They were taken for 1.2 (2026-11-30) on the
 iPhone 17 Pro Max Simulator with the demo account and the file "Café Linde – iPhone
 prototype", status bar overridden to 9:41 (`xcrun simctl status_bar … override`), alpha
 channel removed (App Store Connect rejects transparency). File names give the order:
 1. `01-canvas`: the page with its boards on the native canvas, comment pins on one.
 2. `02-board-comments`: a board in detail with comment pins.
-3. `03-comments-list`: the file's comment threads.
-4. `04-prototype`: the prototype playing (Penpot's view mode, pinched to fit).
-5. `05-boards`: the file's boards.
-6. `06-boards-dark`, `07-board-dark`: the same in dark mode.
+3. `03-inspect`: Inspect with the saucer selected, its distances and its Info.
+4. `04-layers`: Inspect's layer list, `latte` selected, `status-bar` and `nav` collapsed.
+5. `05-prototype`: the native player with the boards panel, navigation buttons switched
+   off in ⋮ (the counter would sit on the design's tab bar).
+6. `06-search`: the file's search for "latte".
+7. `07-assets`: the file's components.
+8. `08-comments-list`: the file's comment threads.
+9. `09-boards`: the file's boards; `10-boards-dark`: the same in dark mode.
 
 Never capture Settings, the profile or the @mention picker: they show the demo account's
-email address. To retake one language, set the app's language for the Simulator only:
-`xcrun simctl spawn <device> defaults write io.github.girafic.viewerforpenpot
-AppleLanguages -array de` (and `AppleLocale de_DE`), then relaunch.
+email address. To retake one language, set the app's language in its container's
+preferences (a plain `defaults write io.github.girafic.viewerforpenpot` misses them):
+`xcrun simctl spawn <device> defaults write "$(xcrun simctl get_app_container <device>
+io.github.girafic.viewerforpenpot data)/Library/Preferences/io.github.girafic.viewerforpenpot"
+AppleLanguages -array en` (and `AppleLocale en_US`), relaunch, and delete both keys
+afterwards.

@@ -1,25 +1,39 @@
-Viewer for Penpot bringt Ihre Penpot-Designdateien auf das iPhone. Durchsuchen Sie Ihre Teams und Projekte, sehen Sie jede Zeichenfläche bis ins Detail an und nehmen Sie an Design-Reviews teil, wo immer Sie sind.
+Viewer for Penpot bringt Ihre Penpot-Designdateien auf das iPhone. Durchsuchen Sie Ihre Teams und Projekte, sehen Sie jede Zeichenfläche bis ins Detail an, untersuchen Sie jede Ebene bis zum CSS und nehmen Sie an Design-Reviews teil, wo immer Sie sind.
 
 Penpot ist die Open-Source-Plattform für Design und Prototyping. Die App funktioniert mit design.penpot.app und mit selbst gehosteten Penpot-Servern.
 
 DESIGNS ANSEHEN
 • Zeichenflächen werden auf dem iPhone als Vektorgrafik gezeichnet. Text und Formen bleiben in jedem Zoom scharf.
 • Öffnen Sie eine ganze Seite auf einer zoombaren Arbeitsfläche, jede Zeichenfläche an ihrem Platz.
-• Spielen Sie Prototypen im Vollbild ab und tippen Sie sich durch ihre Abläufe.
+• Durchsuchen Sie eine Datei: ihre Seiten, Zeichenflächen und Komponenten, jeden Text und jeden Ebenennamen.
+• Änderungen Ihres Teams in Penpot erscheinen nach wenigen Sekunden, und Sie sehen, wer die Datei gerade noch geöffnet hat.
 • Bereits geöffnete Dateien laden sofort, auch große Designsysteme.
 
+SPEZIFIKATION
+• Tippen Sie auf eine Ebene, um Größe, Position und Abstände zu sehen, wie im Ansichtsmodus von Penpot.
+• Dazu Flächen, Rahmen, Schatten, Weichzeichnen und Typografie sowie das CSS. Jeder Wert lässt sich mit einem Tippen kopieren.
+• Die Ebenenliste zeigt den Aufbau der Zeichenfläche, mit Gruppen und Komponenten.
+• Sehen Sie die Komponenten, Farben, Typografien und Design-Tokens einer Datei, aufgelöst für die aktiven Themes.
+
+ABSPIELEN UND PRÄSENTIEREN
+• Prototypen laufen direkt in der App, im Vollbild oder im sicheren Bereich, mit den Übergängen und Overlays aus Penpot.
+• Wischen Sie durch die Zeichenflächen oder wählen Sie eine aus der Übersicht.
+• Präsentieren Sie auf einem angeschlossenen Bildschirm oder per AirPlay: Dort läuft der Prototyp in voller Größe, während Sie ihn auf dem iPhone durchtippen. Halten Sie den Finger darauf, um mit einem roten Punkt auf etwas zu zeigen.
+
 PRÜFEN UND KOMMENTIEREN
-• Kommentar-Pins direkt auf der Zeichenfläche und auf der Seite.
+• Kommentar-Pins direkt auf der Zeichenfläche, auf der Seite und im Prototyp.
 • Antworten, erledigen und neue Threads beginnen, mit einem Tippen an die richtige Stelle.
 • Teammitglieder mit @ erwähnen und Threads filtern.
 • Ein Eingang sammelt ungelesene Kommentare aus all Ihren Teams.
 
 IM TEAM ARBEITEN
+• Penpot-Links aus Mail, Nachrichten oder Safari öffnen: Teilen Sie einen Link mit Viewer, und die App öffnet die Zeichenfläche, den Kommentar oder den Prototyp, mit dem passenden Konto. Freigabe-Links laufen auch ohne Konto.
+• Mehrere Konten hinzufügen, auf design.penpot.app oder Ihrem eigenen Server, und zwischen ihnen wechseln.
 • Mitglieder einladen und ihre Rollen verwalten.
 • Freigabe-Links erstellen und widerrufen.
 • Den Versionsverlauf ansehen und frühere Versionen wiederherstellen.
 • Dateien, Projekte, geteilte Bibliotheken und Schriftarten verwalten und gelöschte Dateien zurückholen.
-• Zeichenflächen als PNG, JPEG, WebP, SVG oder PDF exportieren und .penpot-Dateien herunterladen oder importieren.
+• Zeichenflächen einzeln oder mehrere auf einmal als PNG, JPEG, WebP, SVG oder PDF exportieren und .penpot-Dateien herunterladen oder importieren.
 
 FÜHLT SICH AN WIE PENPOT
 • Dieselben Symbole, dieselbe Schrift und dieselben Farben wie Penpot, hell und dunkel.
