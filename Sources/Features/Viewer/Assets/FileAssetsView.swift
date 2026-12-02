@@ -85,7 +85,7 @@ struct FileAssetsView: View {
             section(.components, title: Text("Components"), icon: .component, count: components.count) {
                 ForEach(components.grouped, id: \.path) { group in
                     groupHeader(group.path)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 12) {
                         ForEach(group.assets) { component in componentTile(component) }
                     }
                 }
@@ -95,7 +95,7 @@ struct FileAssetsView: View {
             section(.graphics, title: Text("Graphics"), icon: .image, count: media.count) {
                 ForEach(media.grouped, id: \.path) { group in
                     groupHeader(group.path)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 12) {
                         ForEach(group.assets) { item in mediaTile(item) }
                     }
                 }

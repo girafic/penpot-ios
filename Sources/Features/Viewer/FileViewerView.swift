@@ -631,38 +631,54 @@ struct FileViewerView: View {
         return frames.flatMap { index < $0.count ? $0[index] : nil }
     }
 
-    /// The way to the file's library, with what it holds.
+    /// The way to the file's library, with what it holds: the counts beside "Assets" where
+    /// they fit, under it otherwise. A design system's counts don't fit beside it on a
+    /// narrow phone (Carbon: 4,592 components, 6,466 tokens), and squeezed there they
+    /// broke inside the numbers.
     private func assetsRow(_ assets: FileAssets) -> some View {
-        NavigationLink {
+        let counts: [(icon: AppIcon, count: Int)] = [
+            (.component, assets.components.count),
+            (.image, assets.media.count),
+            (.swatches, assets.colors.count),
+            (.typography, assets.typographies.count),
+            (.tokens, assets.tokens?.sets.reduce(0) { $0 + $1.tokens.count } ?? 0),
+        ].filter { $0.count > 0 }
+        return NavigationLink {
             FileAssetsView(fileID: file.id, teamID: teamID, revision: revision, assets: assets,
                            pages: canvasPages)
                 .environment(live)
         } label: {
             PenpotCard {
-                PenpotCardRow {
-                    AppIcon.library.label("Assets")
-                } trailing: {
-                    HStack(spacing: 10) {
-                        assetCount(.component, assets.components.count)
-                        assetCount(.image, assets.media.count)
-                        assetCount(.swatches, assets.colors.count)
-                        assetCount(.typography, assets.typographies.count)
-                        assetCount(.tokens, assets.tokens?.sets.reduce(0) { $0 + $1.tokens.count } ?? 0)
+                ViewThatFits(in: .horizontal) {
+                    PenpotCardRow {
+                        AppIcon.library.label("Assets")
+                    } trailing: {
+                        HStack(spacing: 10) { assetCounts(counts) }
                     }
-                    .font(.workSans(.footnote))
+                    PenpotCardRow {
+                        Label {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Assets")
+                                FlowLayout(spacing: 10, lineSpacing: 2) { assetCounts(counts) }
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            AppIcon.library.image(size: AppIcon.defaultSize)
+                        }
+                    }
                 }
             }
         }
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private func assetCount(_ icon: AppIcon, _ count: Int) -> some View {
-        if count > 0 {
+    private func assetCounts(_ counts: [(icon: AppIcon, count: Int)]) -> some View {
+        ForEach(counts, id: \.icon) { item in
             HStack(spacing: 3) {
-                icon.image(size: 13)
-                Text(verbatim: count.formatted())
+                item.icon.image(size: 13)
+                Text(verbatim: item.count.formatted())
             }
+            .font(.workSans(.footnote))
         }
     }
 

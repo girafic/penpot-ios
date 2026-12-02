@@ -135,7 +135,9 @@ asset-catalog JSON are deliberately excluded as noise.
   app, bundles the Work Sans fonts and has its own string catalog
   (`ShareExtension/Localizable.xcstrings`; three of its four strings are the app's).
 - **Common/** — the design system (below) plus `RemoteImage`, `PenpotAvatar`, `StateViews`,
-  `Typography`, `AppIcon`, `FontFileMetadata` (CoreText font sniffing).
+  `Typography`, `AppIcon`, `FontFileMetadata` (CoreText font sniffing), `FlowLayout` (a row
+  that wraps between its items, never inside one: the file's assets row, whose counts go
+  under "Assets" where a design system's don't fit beside it).
 
 ## Design system — use these, don't hand-roll
 
