@@ -5,7 +5,7 @@ permalink: /de/datenschutz/
 
 # Datenschutzerklärung
 
-**Viewer for Penpot.** Stand: 30. November 2026.
+**Viewer for Penpot** für iPhone und Android. Stand: 2. Dezember 2026.
 [English version]({{ '/privacy/' | relative_url }})
 
 ## Kurzfassung
@@ -19,11 +19,12 @@ in Google Fonts mit den Schriftservern von Google (siehe
 ## Wer die App anbietet
 
 Viewer for Penpot ist eine unabhängige App eines einzelnen Entwicklers. Er ist im App Store
-als Anbieter genannt. Die App stammt nicht von Kaleidos, der Firma, die Penpot entwickelt
-und `design.penpot.app` betreibt, und ist nicht mit ihr verbunden. Der Quellcode ist
-öffentlich unter
-[github.com/girafic/penpot-ios](https://github.com/girafic/penpot-ios). Dort können Sie
-alles nachprüfen, was in dieser Erklärung steht.
+als Anbieter und bei Google Play als Entwickler genannt. Die App stammt nicht von Kaleidos,
+der Firma, die Penpot entwickelt und `design.penpot.app` betreibt, und ist nicht mit ihr
+verbunden. Der Quellcode ist öffentlich, unter
+[github.com/girafic/penpot-ios](https://github.com/girafic/penpot-ios) für das iPhone und
+[github.com/girafic/penpot-android](https://github.com/girafic/penpot-android) für Android.
+Dort können Sie alles nachprüfen, was in dieser Erklärung steht.
 
 ## Der Penpot-Server, bei dem Sie sich anmelden
 
@@ -62,7 +63,8 @@ Penpot-Server.
 ## Auf Ihrem Gerät gespeicherte Daten
 
 - **Sitzungen:** Penpots Sitzungstoken für jedes Konto, bei dem Sie angemeldet sind, im
-  iOS-Schlüsselbund.
+  iOS-Schlüsselbund, unter Android verschlüsselt mit einem Schlüssel, der den
+  Android-Keystore nie verlässt.
 - **Konten:** die Serveradresse und die E-Mail-Adresse jedes Kontos, das Sie hinzufügen,
   damit Sie ohne neue Anmeldung zwischen ihnen wechseln können, und die Ihrer letzten
   Anmeldung, damit das Anmeldeformular beim nächsten Mal ausgefüllt ist.
@@ -77,11 +79,12 @@ Penpot-Server.
 - **Offline verfügbare Dateien:** die Dateien, die Sie offline verfügbar machen, so wie
   die App sie ohne Verbindung braucht: ihre Gliederung und Seiten mit allen Formen, Texten
   und Ebenennamen sowie ihre gerenderten Zeichenflächen. Sie gehören zu dem Konto, das sie
-  gespeichert hat, liegen im eigenen Speicher der App, den iOS nicht leert, und sind von
-  Geräte-Backups ausgenommen.
+  gespeichert hat, liegen im eigenen Speicher der App, den das System nicht leert, und sind
+  von Geräte-Backups ausgenommen.
 
 Nichts davon verlässt Ihr Gerät, außer dem, was die App an Ihren Penpot-Server sendet, um
-auszuführen, was Sie verlangen.
+auszuführen, was Sie verlangen. Unter Android gelangen die Daten der App auch nicht in
+Backups und nicht auf ein neues Gerät.
 
 Wenn Sie sich von einem Konto abmelden (Einstellungen → **Abmelden**, oder dort **Abmelden**
 bei einem Ihrer anderen Konten) oder Ihr Konto löschen, vergisst die App dieses Konto und
@@ -101,18 +104,23 @@ Sie können Daten auch selbst löschen:
 - Einstellungen → Über → **Bild-Cache leeren** entfernt jederzeit gerenderte
   Zeichenflächen, Vorschaubilder und Profilbilder;
 - eine offline verfügbare Datei löschen Sie, indem Sie sie gedrückt halten und
-  **Offline-Kopie entfernen** wählen oder sie unter Dashboard → **Offline** wegwischen;
-- iOS entfernt Cache-Dateien, wenn der Speicher knapp wird;
+  **Offline-Kopie entfernen** wählen (auf dem iPhone auch, indem Sie sie unter Dashboard →
+  **Offline** wegwischen);
+- iOS und Android entfernen Cache-Dateien, wenn der Speicher knapp wird;
 - wenn Sie die App löschen, werden alle Daten entfernt, die sie auf Ihrem Gerät gespeichert
   hat.
 
 ## Fotos und Dateien
 
-- **In Fotos sichern:** Die App schreibt nur dann in Ihre Fotomediathek, wenn Sie eine
-  Zeichenfläche als Bild exportieren und im Teilen-Menü „Bild sichern“ wählen. Sie liest
-  Ihre Mediathek nie.
-- **Bild auswählen:** Wenn Sie ein neues Profil- oder Teambild auswählen, gibt iOS der App
-  nur das gewählte Foto. Die App lädt es auf Ihren Penpot-Server hoch.
+- **In Fotos sichern:** Auf dem iPhone schreibt die App nur dann in Ihre Fotomediathek,
+  wenn Sie eine Zeichenfläche als Bild exportieren und im Teilen-Menü „Bild sichern“
+  wählen. Sie liest Ihre Mediathek nie. Unter Android gehen exportierte Zeichenflächen
+  ebenfalls ins Teilen-Menü; die App selbst liest und schreibt Ihre Galerie nie.
+- **Bild auswählen:** Wenn Sie ein neues Profil- oder Teambild auswählen, gibt iOS bzw. die
+  Fotoauswahl von Android der App nur das gewählte Foto. Die App lädt es auf Ihren
+  Penpot-Server hoch.
+- **Zwischenablage:** „Link öffnen“ liest die Zwischenablage nur, wenn Sie dort auf
+  Einfügen tippen.
 - **Schriftarten und Penpot-Dateien:** Schriftarten und `.penpot`-Dateien, die Sie importieren,
   werden auf Ihren Penpot-Server hochgeladen.
 
@@ -129,7 +137,10 @@ oben.
 ## Kontakt
 
 Fragen zur App stellen Sie bitte als Issue unter
-[github.com/girafic/penpot-ios/issues](https://github.com/girafic/penpot-ios/issues).
+[github.com/girafic/penpot-ios/issues](https://github.com/girafic/penpot-ios/issues)
+(iPhone) oder
+[github.com/girafic/penpot-android/issues](https://github.com/girafic/penpot-android/issues)
+(Android).
 
 Fragen zu Ihrem Penpot-Konto oder zu Daten auf einem Penpot-Server richten Sie an den
 Betreiber dieses Servers. Bei `design.penpot.app` ist das der Penpot-Support unter

@@ -5,7 +5,7 @@ permalink: /privacy/
 
 # Privacy Policy
 
-**Viewer for Penpot.** Last updated: 30 November 2026.
+**Viewer for Penpot** for iPhone and Android. Last updated: 2 December 2026.
 [Deutsche Fassung]({{ '/de/datenschutz/' | relative_url }})
 
 ## Summary
@@ -18,10 +18,12 @@ Fonts, to Google's font servers (see [Fonts in designs](#fonts-in-designs)).
 ## Who makes this app
 
 Viewer for Penpot is an independent app by an individual developer, who is named as the
-seller on the App Store. It is not made by or affiliated with Kaleidos, the company that
-develops Penpot and runs `design.penpot.app`. The source code is public at
-[github.com/girafic/penpot-ios](https://github.com/girafic/penpot-ios), so you can check
-everything this policy says.
+seller on the App Store and as the developer on Google Play. It is not made by or
+affiliated with Kaleidos, the company that develops Penpot and runs `design.penpot.app`.
+The source code is public, at
+[github.com/girafic/penpot-ios](https://github.com/girafic/penpot-ios) for iPhone and
+[github.com/girafic/penpot-android](https://github.com/girafic/penpot-android) for Android,
+so you can check everything this policy says.
 
 ## The Penpot server you sign in to
 
@@ -58,7 +60,7 @@ your team uploaded come from your Penpot server.
 ## Data stored on your device
 
 - **Sessions:** Penpot's session token for each account you sign in to, kept in the iOS
-  Keychain.
+  Keychain, or on Android encrypted with a key that never leaves the Android Keystore.
 - **Accounts:** the server address and email address of each account you add, so you can
   switch between them without signing in again, and those of your last sign-in, so the
   login form is filled in for you next time.
@@ -72,10 +74,11 @@ your team uploaded come from your Penpot server.
 - **Files available offline:** the files you make available offline, as the app needs
   them without a connection: their outline and pages, with every shape, text and layer
   name, and their rendered boards. They are kept for the account that saved them, in the
-  app's own storage, which iOS does not empty, and are left out of device backups.
+  app's own storage, which the system does not empty, and are left out of device backups.
 
 None of this leaves your device, except what the app sends to your Penpot server to do
-what you ask.
+what you ask. On Android, none of the app's data goes into backups or moves to a new
+device either.
 
 When you log out of an account (Settings → **Log Out**, or **Log Out** on one of your
 other accounts there) or delete your account, the app forgets that account and deletes
@@ -94,17 +97,21 @@ are ready when you sign in again.
 You can also delete data yourself:
 - Settings → About → **Clear image cache** removes rendered boards, thumbnails and avatars
   at any time;
-- touch and hold a file and choose **Remove Offline Copy**, or swipe it away under
-  Dashboard → **Offline**, to delete a file made available offline;
-- iOS removes cache files when storage runs low;
+- touch and hold a file and choose **Remove Offline Copy** (on iPhone you can also swipe
+  it away under Dashboard → **Offline**) to delete a file made available offline;
+- iOS and Android remove cache files when storage runs low;
 - deleting the app removes all data it stored on your device.
 
 ## Photos and files
 
-- **Saving to Photos:** the app only adds to your photo library when you export a board
-  as an image and choose "Save Image" in the share sheet. It never reads your library.
-- **Choosing a picture:** when you pick a new profile or team picture, iOS gives the app
-  only the photo you picked. The app uploads it to your Penpot server.
+- **Saving to Photos:** on iPhone, the app only adds to your photo library when you export
+  a board as an image and choose "Save Image" in the share sheet. It never reads your
+  library. On Android, exported boards go to the share sheet too; the app itself never
+  reads or writes your gallery.
+- **Choosing a picture:** when you pick a new profile or team picture, iOS or Android's
+  photo picker gives the app only the photo you picked. The app uploads it to your Penpot
+  server.
+- **Clipboard:** "Open Link" reads the clipboard only when you tap Paste there.
 - **Fonts and Penpot files:** fonts and `.penpot` files you choose to import are uploaded
   to your Penpot server.
 
@@ -121,7 +128,10 @@ the top.
 ## Contact
 
 For questions about this app, open an issue at
-[github.com/girafic/penpot-ios/issues](https://github.com/girafic/penpot-ios/issues).
+[github.com/girafic/penpot-ios/issues](https://github.com/girafic/penpot-ios/issues)
+(iPhone) or
+[github.com/girafic/penpot-android/issues](https://github.com/girafic/penpot-android/issues)
+(Android).
 
 For questions about your Penpot account or the data stored on a Penpot server, contact
 whoever runs that server. For `design.penpot.app`, that is Penpot's support at
