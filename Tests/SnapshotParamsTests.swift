@@ -2,11 +2,11 @@ import XCTest
 @testable import PenpotiOS
 
 /// Penpot 2.20 requires the snapshot's `file-id` with `update-file-snapshot` and
-/// `delete-file-snapshot`; 2.19's closed schemas refuse it as an unknown param. The app
-/// sends it, and once more without it where the server refuses the field.
+/// `delete-file-snapshot`; older servers ignore it (their schemas for both are open). The
+/// app sends it, and once more without it should a server refuse the field.
 final class SnapshotParamsTests: XCTestCase {
 
-    /// Records each request's JSON body; refuses `file-id` like 2.19 when asked to.
+    /// Records each request's JSON body; refuses `file-id` like a closed schema when asked to.
     private final class StubProtocol: URLProtocol {
         nonisolated(unsafe) static var refusesFileID = false
         nonisolated(unsafe) static var bodies: [[String: Any]] = []
@@ -63,7 +63,7 @@ final class SnapshotParamsTests: XCTestCase {
         XCTAssertEqual(StubProtocol.bodies[0]["label"] as? String, "Pinned")
     }
 
-    func testA219ServerGetsTheCallAgainWithoutIt() async throws {
+    func testARefusingServerGetsTheCallAgainWithoutIt() async throws {
         StubProtocol.refusesFileID = true
         try await client().deleteFileSnapshot(fileID: "file-1", id: "snap-1")
         XCTAssertEqual(StubProtocol.bodies.count, 2)

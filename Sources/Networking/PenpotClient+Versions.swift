@@ -69,9 +69,9 @@ extension PenpotClient {
     }
 
     /// Penpot 2.20 wants the snapshot's file with `update-file-snapshot` and
-    /// `delete-file-snapshot` (`file-id`, required), while 2.19's closed schemas refuse it
-    /// as an unknown param (older servers ignore it). So it goes along, and the call is
-    /// sent once more without it when the server refuses the field.
+    /// `delete-file-snapshot` (`file-id`, required). Older servers' schemas for both are
+    /// open (2.19 closes only a few, such as `create-file`'s), so they ignore it. Should a
+    /// server refuse the field all the same, the call goes once more without it.
     private func snapshotMutation(_ command: String, fileID: String, params: [String: Any]) async throws {
         var withFile = params
         withFile["file-id"] = fileID
@@ -82,7 +82,7 @@ extension PenpotClient {
         }
     }
 
-    /// A 2.19 server refusing `file-id`: a `params-validation` whose explanation names it.
+    /// A server refusing `file-id`: a `params-validation` whose explanation names it.
     static func rejectsFileIDField(_ body: String?) -> Bool {
         guard let body else { return false }
         return body.contains("params-validation") && body.contains("file-id")

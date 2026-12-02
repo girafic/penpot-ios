@@ -492,13 +492,14 @@ with equal evidence:
   while the Admin Console is unreachable (`{"type":"nitrate-unavailable"}`) or not set up
   (`nitrate-not-configured`). There is no `code`, only a `type`. `PenpotError` shows
   Penpot's own wording for both; session restore already treats 503 as transient.
-- **2.19 closes RPC param schemas**: an unknown param is now a 400, not ignored. Only send
-  params the method's schema lists (`/api/main/doc`). `create-file`/`-project`/`-team`
-  reject a client `id`.
+- **2.19 closes some RPC param schemas** (those marked `:closed true`, shown with `!` in
+  `/api/main/doc`): an unknown param there is a 400, not ignored. Only send params the
+  method's schema lists. `create-file`/`-project`/`-team` reject a client `id`.
 - **2.20 (on design.penpot.app by 2026-12-02) requires `file-id`** with `update-file-snapshot`
-  and `delete-file-snapshot` (also `lock-`/`unlock-`), which 2.19 refuses as an unknown
-  param: the app sends it and, on a 400 `params-validation` naming it, once more without it
-  (`snapshotMutation`). 2.20 also lists every method under `/api/main/methods/<name>`; the
+  and `delete-file-snapshot` (also `lock-`/`unlock-`). Older servers ignore it: their
+  schemas for both are open (2.19 closes only some, marked `:closed true`: `create-file`,
+  `-project`, `-team`, invitations, media, binfile import, profile props). The app sends it,
+  and on a 400 `params-validation` naming it once more without it (`snapshotMutation`). 2.20 also lists every method under `/api/main/methods/<name>`; the
   old `/api/rpc/command/<name>` still answers, and older servers only know that one. New in
   2.20: `get-file-tokens`, binfile jobs (`create-export-binfile-job`,
   `create-import-binfile-job`, `get-job`); fragments carry `data` (was `content`). The
