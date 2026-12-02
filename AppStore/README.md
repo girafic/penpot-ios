@@ -72,7 +72,7 @@ The app links to the privacy policy too (Settings → About), as guideline 5.1.1
     - Work Sans is under the SIL Open Font License (`Sources/Resources/Fonts/OFL.txt`).
 - **Export compliance:** answered by `ITSAppUsesNonExemptEncryption: false` in the build.
 - **Copyright:** `2026` and your name.
-- **Version:** 1.3.0 (build 11), iPhone only: files available offline. 1.2.0 shipped as build 10 (Inspect, search, live changes, a file's assets, several accounts, Penpot links, presenting on a big screen), 1.1.0 as build 5 (the native prototype player), 1.0.0 as build 2 (build 1 could not import .penpot files on Penpot 2.18+).
+- **Version:** 1.3.0 (build 12), iPhone only: files available offline; version history on Penpot 2.20. 1.2.0 shipped as build 10 (Inspect, search, live changes, a file's assets, several accounts, Penpot links, presenting on a big screen), 1.1.0 as build 5 (the native prototype player), 1.0.0 as build 2 (build 1 could not import .penpot files on Penpot 2.18+).
 
 ## Screenshots
 

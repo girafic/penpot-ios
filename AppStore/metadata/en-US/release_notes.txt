@@ -3,3 +3,4 @@ Take your files with you: make them available offline.
 • Available Offline: touch and hold a file and choose Make Available Offline, or use the switch in its File info. The app saves the file and draws everything it shows. Its boards, the page canvas, Inspect, the prototype, the search and the assets then open without a connection.
 • Saved files catch up on their own whenever you are online. Dashboard › Offline lists them with their size, and without a connection the dashboard shows them right away.
 • Comments, versions and sharing still need a connection.
+• Version history: renaming, pinning and deleting versions work again with Penpot 2.20, now on design.penpot.app.

@@ -177,7 +177,7 @@ xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-287 unit tests across 25 files: response decoding, pin geometry, transit parsing, multipart
+290 unit tests across 26 files: response decoding, pin geometry, transit parsing, multipart
 layouts, font metadata sniffing, search history and settings, the WebView scripts (run in
 JavaScriptCore), the file-outline cache, the SVG generator, the inspect CSS generator and
 layer picking, the live-update websocket messages, a file's library and design tokens

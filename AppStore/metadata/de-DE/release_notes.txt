@@ -3,3 +3,4 @@ Nehmen Sie Ihre Dateien mit: Machen Sie sie offline verfügbar.
 • Offline verfügbar: Halten Sie eine Datei gedrückt und wählen Sie „Offline verfügbar machen“, oder nutzen Sie den Schalter in der Dateiinfo. Die App speichert die Datei und zeichnet alles, was sie zeigt. Ihre Zeichenflächen, die Arbeitsfläche einer Seite, die Spezifikation, der Prototyp, die Suche und die Assets öffnen sich dann ohne Verbindung.
 • Gespeicherte Dateien aktualisieren sich von selbst, sobald Sie online sind. Dashboard › Offline listet sie mit ihrer Größe auf, und ohne Verbindung zeigt das Dashboard sie sofort.
 • Kommentare, Versionen und Freigaben brauchen weiterhin eine Verbindung.
+• Versionsverlauf: Umbenennen, Anheften und Löschen von Versionen funktionieren wieder mit Penpot 2.20, das jetzt auf design.penpot.app läuft.

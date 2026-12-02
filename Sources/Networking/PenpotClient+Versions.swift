@@ -40,18 +40,16 @@ extension PenpotClient {
                                      params: ["file-id": fileID, "label": label],
                                      as: SnapshotRef.self)
         if let id = ref.id {
-            try? await updateFileSnapshot(id: id, label: label)
+            try? await updateFileSnapshot(fileID: fileID, id: id, label: label)
         }
         return ref
     }
 
-    /// Renames a version (`update-file-snapshot`; the server resolves the file from the
-    /// id). This is also the "pin" operation: on a system autosave the server flips
-    /// `created-by` to `"user"` and clears the expiry, making it a permanent version.
-    func updateFileSnapshot(id: String, label: String) async throws {
-        _ = try await mutation("update-file-snapshot",
-                               params: ["id": id, "label": label],
-                               as: EmptyResponse.self)
+    /// Renames a version (`update-file-snapshot`). This is also the "pin" operation: on a
+    /// system autosave the server flips `created-by` to `"user"` and clears the expiry,
+    /// making it a permanent version.
+    func updateFileSnapshot(fileID: String, id: String, label: String) async throws {
+        try await snapshotMutation("update-file-snapshot", fileID: fileID, params: ["id": id, "label": label])
     }
 
     /// Replaces the file's content with the snapshot (`restore-file-snapshot`). The
@@ -66,7 +64,27 @@ extension PenpotClient {
 
     /// Soft-deletes a version (`delete-file-snapshot`). System autosaves can't be
     /// deleted — the server answers 400 `system-snapshots-cant-be-deleted`.
-    func deleteFileSnapshot(id: String) async throws {
-        _ = try await mutation("delete-file-snapshot", params: ["id": id], as: EmptyResponse.self)
+    func deleteFileSnapshot(fileID: String, id: String) async throws {
+        try await snapshotMutation("delete-file-snapshot", fileID: fileID, params: ["id": id])
+    }
+
+    /// Penpot 2.20 wants the snapshot's file with `update-file-snapshot` and
+    /// `delete-file-snapshot` (`file-id`, required), while 2.19's closed schemas refuse it
+    /// as an unknown param (older servers ignore it). So it goes along, and the call is
+    /// sent once more without it when the server refuses the field.
+    private func snapshotMutation(_ command: String, fileID: String, params: [String: Any]) async throws {
+        var withFile = params
+        withFile["file-id"] = fileID
+        do {
+            _ = try await mutation(command, params: withFile, as: EmptyResponse.self)
+        } catch PenpotError.server(let status, let body) where status == 400 && Self.rejectsFileIDField(body) {
+            _ = try await mutation(command, params: params, as: EmptyResponse.self)
+        }
+    }
+
+    /// A 2.19 server refusing `file-id`: a `params-validation` whose explanation names it.
+    static func rejectsFileIDField(_ body: String?) -> Bool {
+        guard let body else { return false }
+        return body.contains("params-validation") && body.contains("file-id")
     }
 }

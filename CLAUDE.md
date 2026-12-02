@@ -495,6 +495,14 @@ with equal evidence:
 - **2.19 closes RPC param schemas**: an unknown param is now a 400, not ignored. Only send
   params the method's schema lists (`/api/main/doc`). `create-file`/`-project`/`-team`
   reject a client `id`.
+- **2.20 (on design.penpot.app by 2026-12-02) requires `file-id`** with `update-file-snapshot`
+  and `delete-file-snapshot` (also `lock-`/`unlock-`), which 2.19 refuses as an unknown
+  param: the app sends it and, on a 400 `params-validation` naming it, once more without it
+  (`snapshotMutation`). 2.20 also lists every method under `/api/main/methods/<name>`; the
+  old `/api/rpc/command/<name>` still answers, and older servers only know that one. New in
+  2.20: `get-file-tokens`, binfile jobs (`create-export-binfile-job`,
+  `create-import-binfile-job`, `get-job`); fragments carry `data` (was `content`). The
+  method reference: `{server}/api/main/doc` (the OpenAPI JSON beside it answers 500).
 - `export-binfile` takes `type` (`include-libraries` / `merge-libraries` /
   `detach-libraries` / `link-later`) since 2.19. The old `include-libraries` /
   `embed-assets` booleans are deprecated but still in the schema, and pre-2.19 servers only
@@ -675,7 +683,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 287 tests across 25 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 290 tests across 26 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

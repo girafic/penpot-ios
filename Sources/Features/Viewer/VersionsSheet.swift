@@ -350,7 +350,7 @@ struct VersionsSheet: View {
         let label = renameText.trimmingCharacters(in: .whitespaces)
         guard !label.isEmpty else { return }
         do {
-            try await client.updateFileSnapshot(id: snapshot.id, label: label)
+            try await client.updateFileSnapshot(fileID: fileID, id: snapshot.id, label: label)
             await refetch()
         } catch { handleActionError(error) }
     }
@@ -361,7 +361,7 @@ struct VersionsSheet: View {
         guard let client = appState.client else { return }
         let label = snapshot.sortKey.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
         do {
-            try await client.updateFileSnapshot(id: snapshot.id, label: label)
+            try await client.updateFileSnapshot(fileID: fileID, id: snapshot.id, label: label)
             await refetch()
         } catch { handleActionError(error) }
     }
@@ -383,7 +383,7 @@ struct VersionsSheet: View {
     private func delete(_ snapshot: FileSnapshot) async {
         guard let client = appState.client else { return }
         do {
-            try await client.deleteFileSnapshot(id: snapshot.id)
+            try await client.deleteFileSnapshot(fileID: fileID, id: snapshot.id)
             await refetch()
         } catch { handleActionError(error) }
     }
