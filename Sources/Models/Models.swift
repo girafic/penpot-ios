@@ -213,7 +213,7 @@ struct FontVariant: Decodable, Identifiable {
     var otfFileId: String? = nil
 }
 
-struct FileListItem: Decodable, Identifiable {
+struct FileListItem: Codable, Identifiable {
     let id: String
     let name: String
     let projectId: String?

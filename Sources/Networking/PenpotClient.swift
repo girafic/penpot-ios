@@ -13,11 +13,14 @@ final class PenpotClient: Sendable {
     /// since Penpot serves a share link's `get-page` and `get-font-variants` only to a
     /// session. Nil for an account's client.
     let shared: SharedFile?
+    /// Files kept offline, whose pages answer without the server (``pageJSON(fileID:pageID:revision:)``).
+    let offline: OfflineStore
 
-    init(baseURL: URL, session: URLSession = .shared, shared: SharedFile? = nil) {
+    init(baseURL: URL, session: URLSession = .shared, shared: SharedFile? = nil, offline: OfflineStore = .shared) {
         self.baseURL = baseURL
         self.session = session
         self.shared = shared
+        self.offline = offline
     }
 
     func commandURL(_ command: String) -> URL {
@@ -266,6 +269,9 @@ final class PenpotClient: Sendable {
     /// Internal (not private): extensions in other files — the exporter endpoint in
     /// `PenpotClient+Export` — build non-RPC requests on top of it.
     func transportData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        #if DEBUG
+        if NetworkStatus.simulatesOffline { throw URLError(.notConnectedToInternet) }
+        #endif
         let request = Self.identified(request)
         do {
             return try await session.data(for: request)
@@ -392,12 +398,29 @@ final class PenpotClient: Sendable {
 
     /// One page's raw `get-page` JSON (objects fully resolved), for the on-device renderer,
     /// which reads far more of each shape than the app's models decode.
-    func pageJSON(fileID: String, pageID: String) async throws -> Data {
+    ///
+    /// A file kept offline (``OfflineStore``) answers from its copy when that is at
+    /// `revision`, the file's revision the caller shows, or when the server can't be
+    /// reached.
+    func pageJSON(fileID: String, pageID: String, revision: Int? = nil) async throws -> Data {
         if let shared {
             guard let json = shared.pageJSON[pageID] else { throw PenpotError.server(status: 404, body: nil) }
             return json
         }
-        return try await rawQuery("get-page", params: ["file-id": fileID, "page-id": pageID])
+        let store = offline
+        if let revision, let kept = store.page(server: baseURL, fileID: fileID, pageID: pageID, revision: revision) {
+            return kept
+        }
+        if !NetworkStatus.shared.isOnline,
+           let kept = store.page(server: baseURL, fileID: fileID, pageID: pageID, revision: nil) {
+            return kept
+        }
+        do {
+            return try await rawQuery("get-page", params: ["file-id": fileID, "page-id": pageID])
+        } catch where NetworkStatus.isConnectivityError(error) {
+            guard let kept = store.page(server: baseURL, fileID: fileID, pageID: pageID, revision: nil) else { throw error }
+            return kept
+        }
     }
 
     /// A query command's body as it came (2xx), for JSON the app's models don't decode.
@@ -426,19 +449,20 @@ final class PenpotClient: Sendable {
     }
 
     /// A single fully-resolved page (`get-page`) — the server dereferences pointers and
-    /// objects-maps unconditionally here, so this is the fallback of last resort.
-    func page(fileID: String, pageID: String) async throws -> PenpotPage {
-        if shared != nil {
-            let json = try await pageJSON(fileID: fileID, pageID: pageID)
-            do {
-                return try JSONDecoder.penpot.decode(PenpotPage.self, from: json)
-            } catch {
-                throw PenpotError.decoding(error)
-            }
+    /// objects-maps unconditionally here, so this is the fallback of last resort. A file
+    /// kept offline answers as in ``pageJSON(fileID:pageID:revision:)``.
+    func page(fileID: String, pageID: String, revision: Int? = nil) async throws -> PenpotPage {
+        if shared == nil, !offline.contains(server: baseURL, fileID: fileID) {
+            return try await query("get-page",
+                                   params: ["file-id": fileID, "page-id": pageID],
+                                   as: PenpotPage.self)
         }
-        return try await query("get-page",
-                               params: ["file-id": fileID, "page-id": pageID],
-                               as: PenpotPage.self)
+        let json = try await pageJSON(fileID: fileID, pageID: pageID, revision: revision)
+        do {
+            return try JSONDecoder.penpot.decode(PenpotPage.self, from: json)
+        } catch {
+            throw PenpotError.decoding(error)
+        }
     }
 
     /// Parallel fragment fetches with per-page failure tolerance: fragment → `get-page`

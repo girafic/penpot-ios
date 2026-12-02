@@ -1,12 +1,5 @@
-Spezifikation Ihrer Designs, Suche in einer Datei, Änderungen in Echtzeit, die Bibliothek einer Datei, mehrere Konten und Links aus Penpot.
+Nehmen Sie Ihre Dateien mit: Machen Sie sie offline verfügbar.
 
-• Spezifikation, wie im Ansichtsmodus von Penpot: Tippen Sie auf eine Ebene, um Größe, Position und Abstände zu sehen, dazu Flächen, Rahmen, Schatten, Weichzeichnen und Typografie sowie das CSS. Jeder Wert lässt sich mit einem Tippen kopieren. Der Tab „Ebenen“ listet alle Ebenen der Zeichenfläche auf, auch Gruppen, und Sie wählen jede davon mit einem Tippen aus.
-• Suche: Ziehen Sie in einer Datei nach unten, um ihre Seiten, Zeichenflächen und Komponenten zu durchsuchen, dazu jeden Text und jeden Ebenennamen. Ein Text oder eine Ebene öffnet die Zeichenfläche in der Spezifikation, mit dieser Ebene ausgewählt.
-• Live: Solange eine Datei geöffnet ist, erscheinen Änderungen anderer in Penpot nach wenigen Sekunden, und Sie sehen, wer die Datei gerade noch geöffnet hat. Kommentare aktualisieren sich von selbst.
-• Assets: Sehen Sie die Komponenten, Grafiken, Farben und Typografien einer Datei und ihre Design-Tokens nach Set, aufgelöst für die aktiven Themes. Öffnen Sie eine Komponente wie eine Zeichenfläche, oder kopieren Sie eine Farbe, das CSS einer Typografie oder den Wert eines Tokens.
-• Mehrere Konten: Fügen Sie Konten auf design.penpot.app oder Ihrem eigenen Server hinzu und wechseln Sie ohne neue Anmeldung zwischen ihnen. Das Dashboard zeigt, auf welchem Server Sie gerade sind.
-• Penpot-Links: Teilen Sie einen Link aus Mail, Nachrichten oder Safari mit Viewer oder fügen Sie ihn in der App ein, und die App öffnet, worauf er verweist: eine Zeichenfläche, einen Kommentar, eine Seite oder einen Prototyp, mit dem passenden Konto. Freigabe-Links laufen sofort, auch ohne Konto.
-• Präsentieren auf dem großen Bildschirm: Schließen Sie einen Bildschirm an oder nutzen Sie AirPlay-Bildschirmsynchronisierung. Dort läuft der Prototyp in voller Größe, während Sie ihn auf dem iPhone durchtippen. Halten Sie den Finger auf dem Prototyp, um auf etwas zu zeigen: Ein roter Punkt erscheint auch auf dem großen Bildschirm.
-• Mehrere Zeichenflächen auf einmal exportieren: Wählen Sie sie in einer Datei aus und teilen Sie ein PDF mit einer Seite pro Zeichenfläche oder ihre Bilder.
-• Vollbild im sicheren Bereich: Der Prototyp bleibt frei von der Dynamic Island, und die Statusleiste bleibt sichtbar.
-• Auf breiten Bildschirmen, etwa beim iPhone im Querformat, stehen in der Zeichenflächen-Ansicht die Zeichenflächen der Seite daneben, und die Spezifikation rückt zur Seite.
+• Offline verfügbar: Halten Sie eine Datei gedrückt und wählen Sie „Offline verfügbar machen“, oder nutzen Sie den Schalter in der Dateiinfo. Die App speichert die Datei und zeichnet alles, was sie zeigt. Ihre Zeichenflächen, die Arbeitsfläche einer Seite, die Spezifikation, der Prototyp, die Suche und die Assets öffnen sich dann ohne Verbindung.
+• Gespeicherte Dateien aktualisieren sich von selbst, sobald Sie online sind. Dashboard › Offline listet sie mit ihrer Größe auf, und ohne Verbindung zeigt das Dashboard sie sofort.
+• Kommentare, Versionen und Freigaben brauchen weiterhin eine Verbindung.

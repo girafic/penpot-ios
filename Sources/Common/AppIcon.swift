@@ -18,7 +18,7 @@ enum AppIcon {
          chevronDown, chevronRight, duplicate, restore, unresolve, unpin,
          addComment, closeFilled, template, download, unpublish,
          leave, play, share, filter, filterActive, mention, search, code,
-         component, swatches, typography, tokens,
+         component, swatches, typography, tokens, offline, noConnection,
          // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
          flexHorizontal, flexVertical, flexGrid, variant, componentCopy, rectangle,
          ellipse, path, mask, group, booleanDifference, booleanExclude,
@@ -57,6 +57,8 @@ enum AppIcon {
         case .restore, .unresolve: "ic-reload"
         case .closeFilled:  "ic-close"
         case .download:     "ic-download"
+        case .offline:      "ic-download-circle"   // penpot-icons-extra
+        case .noConnection: "ic-cloud-off"         // penpot-icons-extra
         case .leave:        "ic-exit"
         case .play:         "ic-play"
         case .share:        "ic-share"

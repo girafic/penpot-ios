@@ -107,6 +107,7 @@ struct LibrariesView: View {
     private func libraryMenu(_ file: FileListItem) -> some View {
         Button { startRename(file) } label: { AppIcon.edit.label("Rename") }
         Button { Task { await duplicate(file) } } label: { AppIcon.duplicate.label("Duplicate") }
+        OfflineMenuButton(file: file)
         Button { Task { await download(file) } } label: {
             AppIcon.download.label("Download Penpot file (.penpot)")
         }

@@ -27,6 +27,9 @@ private struct FileThumbnailView: View {
                 SharedLibraryBadge(size: badgeSize).padding(6)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            OfflineBadge(fileID: file.id, size: badgeSize * 0.8).padding(6)
+        }
         .task { await loadThumbnail() }
     }
 

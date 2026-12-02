@@ -194,6 +194,7 @@ struct TeamDashboardView: View {
                                 .frame(width: 150)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { OfflineMenuButton(file: file) }
                     }
                 }
             }

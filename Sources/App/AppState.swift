@@ -298,7 +298,10 @@ final class AppState {
         }
         if let leaving { SessionStore.deleteCookies(for: leaving.server) }
         if deletingLocalData {
-            if let leaving { SessionStore.remove(leaving.id) }
+            if let leaving {
+                SessionStore.remove(leaving.id)
+                OfflineFiles.shared.forget(accountID: leaving.id)
+            }
             Self.deleteLocalData()
         } else {
             SessionStore.clear()
@@ -318,7 +321,8 @@ final class AppState {
         }
     }
 
-    /// Everything the app keeps about an account besides the session:
+    /// Everything the app keeps about an account besides the session (its files kept
+    /// offline go in ``logout(deletingLocalData:)``, the other accounts' stay):
     /// - rendered boards;
     /// - file outlines;
     /// - images;

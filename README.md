@@ -51,6 +51,14 @@ Penpot* ("Viewer" on the home screen) and has its own icon: an eye drawn as a ve
   boards and components by name, and the texts and layer names inside every board, as
   Penpot's layers panel does. A text or a layer opens its board in Inspect, the layer
   selected. The index comes with the file's data and is cached beside it.
+- **Available offline**: touch and hold a file (or use the switch in its File info) to
+  keep it on the device. The app loads its outline and every page and draws all it shows:
+  the boards, the canvas' loose shapes, the boards the player can reach with their fixed
+  layers, and the assets' pictures. The grid, the canvas, a board with Inspect, the player,
+  the search and the assets then work without a connection; comments, versions and sharing
+  need one. Copies live in Application Support (iOS doesn't empty it), out of backups,
+  per account, and catch up whenever the app is online (a 304 when unchanged). Dashboard →
+  **Offline** lists them; without a server the dashboard shows them right away.
 - **Swipe a row** to delete, restore, remove or resend — everything is also reachable from
   the row's long-press menu.
 
@@ -169,12 +177,13 @@ xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-277 unit tests across 24 files: response decoding, pin geometry, transit parsing, multipart
+287 unit tests across 25 files: response decoding, pin geometry, transit parsing, multipart
 layouts, font metadata sniffing, search history and settings, the WebView scripts (run in
 JavaScriptCore), the file-outline cache, the SVG generator, the inspect CSS generator and
 layer picking, the live-update websocket messages, a file's library and design tokens
 (references and formulas), Penpot's link formats and a share link's bundle, the file's
-search index, and WebKit probes that turn SVG into
+search index, files kept offline (revisions, clean-up, the client's fallback), and
+WebKit probes that turn SVG into
 PDF and lay out a flex row. There are no UI tests.
 
 ## Manual test checklist
@@ -188,6 +197,9 @@ PDF and lay out a flex row. There are no UI tests.
    Penpot web app at the same position.
 6. Open a page's canvas (the expand button in its header): zoom, pan, see shapes outside
    boards and the page's comment pins.
+7. Touch and hold a file → Make Available Offline; once its ring is full, relaunch with
+   `-SimulateOffline YES` (Debug builds): the dashboard lists the file, and its grid,
+   canvas, boards, Inspect and player open without the server.
 
 ## Project layout
 
@@ -196,13 +208,13 @@ Sources/
   App/         App entry point + global app state
   Networking/  RPC client (one extension per domain), session/keychain storage, images
   Models/      Codable models for Penpot API responses
-  Features/    Auth, Dashboard, Viewer, Comments, Settings (SwiftUI screens)
+  Features/    Auth, Dashboard, Viewer, Comments, Settings, Offline (SwiftUI screens)
   Common/      Design system (cards, buttons, fields, pickers, swipe actions) + helpers
-  Localizable.xcstrings   ~510 keys × 34 languages
+  Localizable.xcstrings   ~545 keys × 34 languages
   Resources/   Bundled Work Sans fonts
   Assets.xcassets/  App icon, launch assets, Penpot icon set
 ShareExtension/  "Share → Viewer": hands a shared Penpot link to the app
-Tests/         23 unit-test files
+Tests/         25 unit-test files
 project.yml    XcodeGen project definition
 graphify-out/  Generated knowledge graph of the source (see CLAUDE.md)
 ```

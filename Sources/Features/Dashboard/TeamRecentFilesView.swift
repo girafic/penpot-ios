@@ -36,6 +36,7 @@ struct TeamRecentFilesView: View {
                                         subtitle: projectName(for: file))
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { OfflineMenuButton(file: file) }
                     }
                 }
                 .padding()

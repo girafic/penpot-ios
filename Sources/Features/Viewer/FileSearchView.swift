@@ -49,10 +49,13 @@ final class FileSearchModel {
             guard let self else { return }
             if entries.isEmpty {
                 let server = client.baseURL
+                // The cache's, else a file kept offline's (``OfflineStore``).
                 let cached = await Task.detached(priority: .userInitiated) {
-                    FileOutlineCache.shared.search(server: server, fileID: fileID)
+                    [FileOutlineCache.shared.search(server: server, fileID: fileID),
+                     OfflineStore.shared.search(server: server, fileID: fileID)]
+                        .first { $0?.revision == revision } ?? nil
                 }.value
-                if let cached, cached.revision == revision {
+                if let cached {
                     entries = cached.pages
                     self.revision = revision
                     version += 1
@@ -68,7 +71,7 @@ final class FileSearchModel {
             var complete = true
             for page in missing {
                 guard !Task.isCancelled else { return }
-                if let data = try? await client.page(fileID: fileID, pageID: page.id) {
+                if let data = try? await client.page(fileID: fileID, pageID: page.id, revision: revision) {
                     let found = await Task.detached(priority: .userInitiated) {
                         FileSearchIndex.entries(of: data)
                     }.value

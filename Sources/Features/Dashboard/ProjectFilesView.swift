@@ -97,7 +97,7 @@ struct ProjectFilesView: View {
                 ShareLinksSheet(fileID: file.id)
             }
             .sheet(item: $fileInfoTarget) { file in
-                FileInfoSheet(fileID: file.id, fileName: file.name)
+                FileInfoSheet(fileID: file.id, fileName: file.name, file: file)
             }
             .alert("Something went wrong", isPresented: actionErrorAlert) {
                 Button("OK", role: .cancel) {}
@@ -191,6 +191,7 @@ struct ProjectFilesView: View {
         Button { fileInfoTarget = file } label: {
             AppIcon.info.label("File info")
         }
+        OfflineMenuButton(file: file)
         Button { Task { await download(file) } } label: {
             AppIcon.download.label("Download Penpot file (.penpot)")
         }

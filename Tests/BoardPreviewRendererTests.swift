@@ -193,6 +193,9 @@ final class BoardPreviewRendererTests: XCTestCase {
         XCTAssertEqual(R.outcome(of: PenpotError.server(status: 500, body: #"{"~:code":"~:render"}"#)),
                        .boardFailed)
         XCTAssertEqual(R.outcome(of: PenpotError.invalidResponse), .boardFailed)
+        // No connection holds nothing against the board or the server once it's back.
+        XCTAssertEqual(R.outcome(of: URLError(.notConnectedToInternet)), .offline)
+        XCTAssertEqual(R.outcome(of: URLError(.cannotConnectToHost)), .offline)
     }
 
     func testCancelledCallerGivesUpItsPlaceInTheQueue() async throws {

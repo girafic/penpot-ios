@@ -8,6 +8,7 @@ DESIGNS ANSEHEN
 • Durchsuchen Sie eine Datei: ihre Seiten, Zeichenflächen und Komponenten, jeden Text und jeden Ebenennamen.
 • Änderungen Ihres Teams in Penpot erscheinen nach wenigen Sekunden, und Sie sehen, wer die Datei gerade noch geöffnet hat.
 • Bereits geöffnete Dateien laden sofort, auch große Designsysteme.
+• Machen Sie Dateien offline verfügbar: Zeichenflächen, Arbeitsfläche, Spezifikation, Prototyp und Assets öffnen sich dann ohne Verbindung.
 
 SPEZIFIKATION
 • Tippen Sie auf eine Ebene, um Größe, Position und Abstände zu sehen, wie im Ansichtsmodus von Penpot.

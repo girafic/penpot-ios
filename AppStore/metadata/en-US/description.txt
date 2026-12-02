@@ -8,6 +8,7 @@ SEE YOUR DESIGNS
 • Search a file: its pages, boards and components, and every text and layer name in it.
 • Changes your team makes in Penpot appear within seconds, and you see who else has the file open.
 • Files you opened before load instantly, even large design systems.
+• Make files available offline: their boards, canvas, Inspect, prototype and assets then open without a connection.
 
 INSPECT
 • Tap any layer to see its size, position and distances, as in Penpot's view mode.

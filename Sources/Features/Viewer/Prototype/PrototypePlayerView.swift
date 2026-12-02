@@ -334,7 +334,7 @@ struct PrototypePlayerView: View {
         if model?.pageID != selectedPageID { model = nil }
         currentBoardID = nil
         do {
-            let page = try await client.page(fileID: fileID, pageID: selectedPageID)
+            let page = try await client.page(fileID: fileID, pageID: selectedPageID, revision: revision)
             guard !Task.isCancelled else { return }
             model = PrototypeModel(pageID: selectedPageID, page: page)
         } catch {

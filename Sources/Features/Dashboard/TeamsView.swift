@@ -142,10 +142,29 @@ struct TeamsView: View {
         }
     }
 
+    /// The account's files kept offline (``OfflineFiles``).
+    private var offlineFiles: [OfflineStore.Manifest] {
+        OfflineFiles.shared.files(accountID: appState.accountID, server: appState.client?.baseURL)
+    }
+
     @ViewBuilder
     private var content: some View {
         if isLoading && teams.isEmpty {
             LoadingView(message: "Loading teams…")
+        } else if let errorMessage, teams.isEmpty, !offlineFiles.isEmpty {
+            // No server, but files kept offline: those, right away.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    connectionNotice(errorMessage)
+                    Text("Available Offline")
+                        .font(.workSans(.footnote, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                    OfflineFileCards(files: offlineFiles)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
         } else if let errorMessage, teams.isEmpty {
             ErrorStateView(message: errorMessage) { Task { await load() } }
         } else if teams.isEmpty {
@@ -166,6 +185,19 @@ struct TeamsView: View {
                             } trailing: {
                                 if !unreadThreads.isEmpty {
                                     Text("\(unreadThreads.count)")
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        PenpotCardDivider()
+                        NavigationLink {
+                            OfflineFilesView()
+                        } label: {
+                            PenpotCardRow {
+                                AppIcon.offline.label("Offline")
+                            } trailing: {
+                                if !offlineFiles.isEmpty {
+                                    Text(verbatim: offlineFiles.count.formatted())
                                 }
                             }
                         }
@@ -225,6 +257,20 @@ struct TeamsView: View {
         }
     }
 
+    /// The server can't be reached: why, and another try.
+    private func connectionNotice(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            AppIcon.noConnection.image
+                .foregroundStyle(Color.penpotIconGray)
+            Text(message)
+                .font(.workSans(.footnote))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Retry") { Task { await load() } }
+                .buttonStyle(.penpot(.link))
+        }
+    }
+
     /// A Penpot avatar (profile or team — both are served like any media id), falling back to a
     /// glyph, or to an initial letter when `initials` is supplied.
     private func avatar(photoID: String?, fallbackIcon: AppIcon, fallbackAsset: String? = nil,
@@ -242,6 +288,9 @@ struct TeamsView: View {
             teams = try await client.teams()
             teamsLoaded = true
             openPendingLink()
+            // Online: the copies kept offline catch up (a 304 each when unchanged).
+            OfflineFiles.shared.refresh(client: client, accountID: appState.accountID,
+                                        profileID: appState.profile?.id)
             if let first = teams.first {
                 await appState.resolveProfileIfNeeded(teamID: first.id)
             }

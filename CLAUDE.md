@@ -48,8 +48,9 @@ asset-catalog JSON are deliberately excluded as noise.
   `+Auth` (register / recover / server-capability probe), `+Members`, `+Share`, `+Versions`,
   `+Export`, `+Import`, `+Fonts`. Around it: `SessionStore`/`Keychain` auth, `PenpotError`,
   `RemoteImageLoader`, `JSONCoding`, `FileOutlineCache` (ETag-revalidated outlines),
-  `BoardPreviewRenderer` (render queue and disk cache; the exporter is its fallback) and
-  `PenpotNotifications` (Penpot's websocket, below).
+  `BoardPreviewRenderer` (render queue and disk cache; the exporter is its fallback),
+  `PenpotNotifications` (Penpot's websocket, below), `OfflineStore` and `NetworkStatus`
+  (files kept offline, below).
 - **Models/** — Codable Penpot API models (`Profile`, `Team`, `PenpotFile`, `Board`,
   `CommentThread`, `AccountSettings`, …). `PinMath` for board↔pin geometry. `FileAssets`:
   a file's library and design tokens (`TokenLibrary`, `TokenResolver`). `PenpotLink`:
@@ -100,6 +101,28 @@ asset-catalog JSON are deliberately excluded as noise.
   The file's search (`FileSearchView`: `FileSearchModel`, `FileSearchResultsView`;
   the index `FileSearchIndex` in `Models/FileSearch.swift`) is the grid's `.searchable`.
   `Settings/AccountsSection` lists the other accounts.
+- **Features/Offline/** — "Available Offline" (`OfflineFiles`, `OfflineViews`): a file kept
+  whole on the device. Saving loads the outline and every page (`get-page`) and has all
+  the screens show drawn (or taken from the cache): each root board as PDF + preview, the
+  canvas' islands, every board the player can reach (`viewerBoards`, flow starts, their
+  destinations, on and on) or its `scroll-`/`fixed-` layers, components, media and
+  typography samples. `OfflineStore` keeps them in Application Support (not Caches, which
+  iOS empties), out of backups, per server and file, for a list of accounts; pages and
+  renders are named by revision (`<page>_<revn>.json`, `<id>_<revn>_v<renderVersion>`),
+  so a save in progress never passes an old page or picture off as the new one, and an
+  app with a new `renderVersion` draws them again. Readers fall back to it: the client's
+  `pageJSON`/`page` answer from the copy when it is at the shown `revision` (no request),
+  or offline; `BoardPreviewRenderer.loadFromDisk` after its cache (exact revision online,
+  the newest kept offline); the file screen takes the kept outline offline and says so.
+  **Offline nothing is drawn** (`LocalBoardRenderer` refuses): fonts and images come from
+  the server, and a board drawn without them would be cached wrong for its revision. A
+  missing connection is no failure against the board or server (`Outcome.offline`).
+  Copies catch up when the dashboard loads and a kept file opens (`get-file` with the
+  freshest ETag, the file screen's or the copy's: a 304 when unchanged). The user's own
+  Log Out removes the account's copies. Debug builds take `-SimulateOffline YES`: every
+  request fails as without a connection, which the Simulator (the Mac's network) can't
+  otherwise show. Entry points: a file's context menu, File info's switch, Dashboard →
+  Offline, and the dashboard itself when the server can't be reached.
 - **ShareExtension/** — "Share → Viewer" (`ViewerShare` target,
   `io.github.girafic.viewerforpenpot.share`): the first Penpot link among what another app
   shares (a URL, or text with one) goes to the app as `viewerforpenpot://open?url=`. A
@@ -652,12 +675,12 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 277 tests across 24 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 287 tests across 25 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
-PDFs, the file's search index, and a WebKit SVG→PDF probe). No UI
+PDFs, the file's search index, files kept offline, and a WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

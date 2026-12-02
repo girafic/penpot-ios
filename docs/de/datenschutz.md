@@ -5,7 +5,7 @@ permalink: /de/datenschutz/
 
 # Datenschutzerklärung
 
-**Viewer for Penpot.** Stand: 27. November 2026.
+**Viewer for Penpot.** Stand: 30. November 2026.
 [English version]({{ '/privacy/' | relative_url }})
 
 ## Kurzfassung
@@ -74,6 +74,11 @@ Penpot-Server.
   Gliederung geöffneter Dateien (ihre Seiten, Zeichenflächen und Namen), dazu ihre Texte
   und Ebenennamen für die Suche darin. Der Zwischenspeicher lässt Dateien schneller
   öffnen und durchsuchen und liegt im Cache-Ordner der App.
+- **Offline verfügbare Dateien:** die Dateien, die Sie offline verfügbar machen, so wie
+  die App sie ohne Verbindung braucht: ihre Gliederung und Seiten mit allen Formen, Texten
+  und Ebenennamen sowie ihre gerenderten Zeichenflächen. Sie gehören zu dem Konto, das sie
+  gespeichert hat, liegen im eigenen Speicher der App, den iOS nicht leert, und sind von
+  Geräte-Backups ausgenommen.
 
 Nichts davon verlässt Ihr Gerät, außer dem, was die App an Ihren Penpot-Server sendet, um
 auszuführen, was Sie verlangen.
@@ -86,6 +91,7 @@ beim nächsten Mal das Anmeldeformular ausfüllen:
 - sein zwischengespeichertes Profil;
 - Ihre letzten Suchen;
 - den gesamten Zwischenspeicher;
+- die Dateien, die es offline verfügbar gemacht hat;
 - die Cookies und Website-Daten der Ansichten, die Penpots Web-App zeigen.
 
 Ihre anderen Konten bleiben angemeldet. Beendet der Server Ihre Sitzung, werden Sie ebenfalls abgemeldet. Der Zwischenspeicher
@@ -94,6 +100,8 @@ bleibt dann erhalten, damit er bei der nächsten Anmeldung bereitsteht.
 Sie können Daten auch selbst löschen:
 - Einstellungen → Über → **Bild-Cache leeren** entfernt jederzeit gerenderte
   Zeichenflächen, Vorschaubilder und Profilbilder;
+- eine offline verfügbare Datei löschen Sie, indem Sie sie gedrückt halten und
+  **Offline-Kopie entfernen** wählen oder sie unter Dashboard → **Offline** wegwischen;
 - iOS entfernt Cache-Dateien, wenn der Speicher knapp wird;
 - wenn Sie die App löschen, werden alle Daten entfernt, die sie auf Ihrem Gerät gespeichert
   hat.

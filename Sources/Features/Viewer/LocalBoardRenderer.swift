@@ -150,6 +150,9 @@ final class LocalBoardRenderer {
 
     private func render(_ board: Board, using renders: BoardRenders, in webView: WKWebView,
                         key: BoardPreviewRenderer.Key) async throws -> Data {
+        // Fonts and images come from the server: drawn without them, the board would be
+        // cached wrong for its revision.
+        guard NetworkStatus.shared.isOnline else { throw URLError(.notConnectedToInternet) }
         let started = Date()
         let page = try await page(board.pageID, using: renders, revision: key.revision)
         let baseURL = renders.client.baseURL
@@ -187,6 +190,7 @@ final class LocalBoardRenderer {
     }
 
     private func render(_ drawing: PenpotSVG.Drawing, server: URL, in webView: WKWebView) async throws -> Data {
+        guard NetworkStatus.shared.isOnline else { throw URLError(.notConnectedToInternet) }
         if let cookie = SessionStore.authCookie(for: server) {
             await webView.configuration.websiteDataStore.httpCookieStore.setCookie(cookie)
         }
@@ -220,7 +224,7 @@ final class LocalBoardRenderer {
             return try await task.value
         }
         let task = Task<PenpotSVG.Page, Error> {
-            let json = try await renders.client.pageJSON(fileID: renders.fileID, pageID: pageID)
+            let json = try await renders.client.pageJSON(fileID: renders.fileID, pageID: pageID, revision: revision)
             let server = renders.client.baseURL
             let page = try await Task.detached(priority: .userInitiated) {
                 try PenpotSVG.Page(pageJSON: json, server: server)

@@ -5,7 +5,7 @@ permalink: /privacy/
 
 # Privacy Policy
 
-**Viewer for Penpot.** Last updated: 27 November 2026.
+**Viewer for Penpot.** Last updated: 30 November 2026.
 [Deutsche Fassung]({{ '/de/datenschutz/' | relative_url }})
 
 ## Summary
@@ -69,6 +69,10 @@ your team uploaded come from your Penpot server.
 - **Caches:** rendered boards, thumbnails, avatars, and the outline of files you opened
   (their pages, boards and names), with their texts and layer names for searching in
   them. The caches make files open and search faster and live in the app's cache folder.
+- **Files available offline:** the files you make available offline, as the app needs
+  them without a connection: their outline and pages, with every shape, text and layer
+  name, and their rendered boards. They are kept for the account that saved them, in the
+  app's own storage, which iOS does not empty, and are left out of device backups.
 
 None of this leaves your device, except what the app sends to your Penpot server to do
 what you ask.
@@ -81,6 +85,7 @@ which fill in the login form next time:
 - its cached profile;
 - your recent searches;
 - all caches;
+- the files it made available offline;
 - the cookies and website data of the screens that show Penpot's web app.
 
 Your other accounts stay signed in. If the server ends your session, you are logged out too. The caches then stay, so they
@@ -89,6 +94,8 @@ are ready when you sign in again.
 You can also delete data yourself:
 - Settings → About → **Clear image cache** removes rendered boards, thumbnails and avatars
   at any time;
+- touch and hold a file and choose **Remove Offline Copy**, or swipe it away under
+  Dashboard → **Offline**, to delete a file made available offline;
 - iOS removes cache files when storage runs low;
 - deleting the app removes all data it stored on your device.
 

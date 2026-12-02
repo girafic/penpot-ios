@@ -77,9 +77,12 @@ actor BoardPreviewRenderer {
         case serverBusy
         /// Every board would fail the same way: leave the server alone for the session.
         case serverUnusable
+        /// No connection: nothing to hold against the board or the server once it's back.
+        case offline
     }
 
     static func outcome(of error: Error) -> Outcome {
+        if NetworkStatus.isConnectivityError(error, countingTimeouts: false) { return .offline }
         switch error {
         case PenpotError.exporterUnavailable, PenpotError.forbidden, PenpotError.unauthorized,
              PenpotError.server(status: 429, body: _):
@@ -207,6 +210,7 @@ actor BoardPreviewRenderer {
             case .boardFailed: failed.insert(key)
             case .serverBusy: pausedUntil[key.server] = Date().addingTimeInterval(busyPause)
             case .serverUnusable: unusableServers.insert(key.server)
+            case .offline: break
             }
             NSLog("BoardPreviewRenderer — %@ (%@) failed: %@", key.boardID,
                   key.kind.fileExtension, String(describing: error))
@@ -258,9 +262,14 @@ actor BoardPreviewRenderer {
 
     // MARK: - Disk cache
 
+    /// The cache, else a file kept offline (``OfflineStore``): its render at the key's
+    /// revision, or, without a connection, its newest.
     private func loadFromDisk(_ key: Key) -> Data? {
-        guard let url = directory?.appendingPathComponent(key.fileName) else { return nil }
-        return try? Data(contentsOf: url)
+        if let url = directory?.appendingPathComponent(key.fileName), let data = try? Data(contentsOf: url) {
+            return data
+        }
+        guard directory != nil else { return nil }
+        return OfflineStore.shared.render(for: key, anyRevision: !NetworkStatus.shared.isOnline)
     }
 
     /// The cached bytes for `key`, from memory or disk; never renders.

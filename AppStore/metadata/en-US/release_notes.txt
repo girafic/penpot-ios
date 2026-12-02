@@ -1,12 +1,5 @@
-Inspect your designs, search a file, see changes as they happen, browse a file's library, switch between accounts, and open links from Penpot.
+Take your files with you: make them available offline.
 
-• Inspect, as in Penpot's view mode: tap any layer to see its size, position and distances, its fills, strokes, shadows, blur and typography, and its CSS. Every value copies with a tap. The Layers tab lists the board's layers, groups included, to pick any of them.
-• Search: pull down in a file to search its pages, boards and components, and every text and layer name in it. A text or layer opens its board in Inspect, with that layer selected.
-• Live: while a file is open, changes others make in Penpot appear within seconds, and you see who else has the file open. Comments refresh on their own.
-• Assets: browse a file's components, graphics, colors and typographies, and its design tokens by set, resolved for the active themes. Open a component like a board, or copy a color, a typography's CSS or a token's value.
-• Several accounts: add accounts on design.penpot.app or your own server, and switch between them without signing in again. The dashboard shows which server you are on.
-• Penpot links: share a link from Mail, Messages or Safari to Viewer, or paste it in the app, and the app opens the board, comment, page or prototype it points to, with the right account. Share links play right away, even without an account.
-• Present on a big screen: connect a display or use AirPlay screen mirroring, and the prototype plays there full size while you tap through it on your iPhone. Touch and hold the prototype to point at something: a red dot shows on the big screen too.
-• Export several boards at once: select them in a file, then share one PDF with a page per board, or their images.
-• Full screen within the safe area: the prototype stays clear of the Dynamic Island, and the status bar stays visible.
-• On wide screens, such as an iPhone in landscape, the board view lists the page's boards beside the board and shows Inspect next to it.
+• Available Offline: touch and hold a file and choose Make Available Offline, or use the switch in its File info. The app saves the file and draws everything it shows. Its boards, the page canvas, Inspect, the prototype, the search and the assets then open without a connection.
+• Saved files catch up on their own whenever you are online. Dashboard › Offline lists them with their size, and without a connection the dashboard shows them right away.
+• Comments, versions and sharing still need a connection.

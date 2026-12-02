@@ -10,6 +10,7 @@ WHAT TO TRY
 4. To write a new comment, tap the comment button at the top right, then tap the spot on the board.
 5. In a page's header, the expand button opens the whole page on a zoomable canvas. "Play prototype" plays the file's prototype natively; tap where a shape leads somewhere, or step through the boards with the arrows or a swipe; the counter opens a strip of all boards, and the comments button shows the board's pins and places a comment with a tap.
 6. Settings opens from the profile picture at the top left of the Dashboard.
+7. New in 1.3: touch and hold the file and choose "Make Available Offline". Once the ring on its thumbnail is full, the file opens in airplane mode too, from Dashboard > Offline: its boards, page canvas, Inspect and prototype.
 
 ACCOUNT CREATION AND DELETION
 "Create account" on the login screen signs up in the app. On design.penpot.app, Penpot protects sign-up with a browser check, so the app opens Penpot's sign-up page in the browser instead. Accounts can be deleted in the app: Settings > Profile > Delete Account.

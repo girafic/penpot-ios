@@ -9,6 +9,8 @@ struct FileInfoSheet: View {
     @Environment(\.locale) private var locale
     let fileID: String
     let fileName: String
+    /// The file for its "Available Offline" switch (``OfflineToggleBar``).
+    var file: FileListItem? = nil
 
     @State private var phase: Phase = .loading
 
@@ -30,6 +32,10 @@ struct FileInfoSheet: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Done") { dismiss() }
                     }
+                }
+                // Under whatever the statistics do: it works without a connection too.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if let file { OfflineToggleBar(file: file) }
                 }
         }
         .presentationDetents([.medium, .large])

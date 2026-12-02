@@ -4,6 +4,7 @@ import UIKit
 /// Shows all boards in a file as a grid of Penpot-rendered thumbnails.
 struct FileViewerView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.locale) private var locale
     let file: FileListItem
     /// The Penpot link the file was opened with (``PenpotLink``): where in it to go.
     let link: PenpotLink?
@@ -39,6 +40,12 @@ struct FileViewerView: View {
     @State private var showsFirstPageOnly = false
     @State private var isLoading = true
     @State private var errorMessage: String?
+    /// The server can't be reached: the grid shows the outline the device had.
+    @State private var isOffline = false
+    @State private var loadedProjectID: String?
+    /// A copy kept offline was brought up to date for this visit (once: live changes
+    /// reload the outline often, and a new revision draws every board again).
+    @State private var offlineRefreshed = false
     @State private var canvasPage: PenpotPageSummary?
     @State private var nativeCanvasPage: PenpotPageSummary?
     @State private var viewModePage: PenpotPageSummary?
@@ -148,7 +155,7 @@ struct FileViewerView: View {
                               onRestored: { Task { await load() } })
             }
             .sheet(isPresented: $showFileInfo) {
-                FileInfoSheet(fileID: file.id, fileName: fileName)
+                FileInfoSheet(fileID: file.id, fileName: fileName, file: keptFile)
             }
             .sheet(item: $exportBoardTarget) { board in
                 ExportBoardSheet(board: board) { format, scale in
@@ -227,6 +234,9 @@ struct FileViewerView: View {
         } else if let baseURL = appState.client?.baseURL {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
+                    if isOffline {
+                        offlineNotice
+                    }
                     if !live.peers.isEmpty {
                         peersRow(baseURL: baseURL)
                     }
@@ -462,7 +472,11 @@ struct FileViewerView: View {
         isLoading = true
         errorMessage = nil
         let cache = FileOutlineCache.shared
-        let cached = cache.entry(server: client.baseURL, fileID: file.id)
+        // Kept offline (``OfflineStore``): without a network that copy is what the boards
+        // were drawn for, and it stays when the caches are emptied.
+        let kept = OfflineStore.shared.outline(server: client.baseURL, fileID: file.id)
+        let cached = (NetworkStatus.shared.isOnline ? nil : kept)
+            ?? cache.entry(server: client.baseURL, fileID: file.id) ?? kept
         if pages.isEmpty, let cached { apply(cached.outline) }
 
         let firstPage: Task<Void, Never>? = pages.isEmpty ? Task {
@@ -494,10 +508,18 @@ struct FileViewerView: View {
                     cache.store(.init(etag: etag, outline: outline), server: client.baseURL, fileID: file.id)
                 }
             }
+            isOffline = false
+            // A copy kept offline catches up (a 304 when unchanged).
+            if !offlineRefreshed {
+                offlineRefreshed = true
+                OfflineFiles.shared.refresh(file.id, client: client, accountID: appState.accountID,
+                                            profileID: appState.profile?.id)
+            }
             thumbnails = try await thumbsTask
             isLoading = false
             await followLink()
         } catch {
+            isOffline = NetworkStatus.isConnectivityError(error) && !pages.isEmpty && !showsFirstPageOnly
             // A cached outline stays up (offline, server hiccup); a lone first page would
             // pass for the whole file, so it makes way for the error.
             if showsFirstPageOnly { pages = [] }
@@ -515,11 +537,42 @@ struct FileViewerView: View {
         revision = outline.revision
         assets = outline.assets
         loadedName = outline.name
+        loadedProjectID = outline.projectID
         live.rebase(outline.revision)
         showsFirstPageOnly = false
         // A file opened from a link without its team: the team is the project's.
         if teamID == nil, let projectID = outline.projectID, let client = appState.client {
             Task { loadedTeamID = try? await client.project(id: projectID).teamId }
+        }
+    }
+
+    // MARK: Offline
+
+    /// The file as "Available Offline" keeps it: its name and team from the outline where
+    /// a link opened it without them.
+    private var keptFile: FileListItem {
+        FileListItem(id: file.id, name: fileName, projectId: file.projectId ?? loadedProjectID,
+                     teamId: teamID, modifiedAt: file.modifiedAt, isShared: file.isShared,
+                     thumbnailId: file.thumbnailId)
+    }
+
+    /// No connection: which copy the grid shows.
+    private var offlineNotice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            AppIcon.noConnection.image
+                .foregroundStyle(Color.penpotIconGray)
+            Group {
+                if let server = appState.client?.baseURL,
+                   case .saved(let manifest) = OfflineFiles.shared.state(of: file.id, server: server,
+                                                                          accountID: appState.accountID) {
+                    Text("No connection. This is the copy saved \(PenpotDate.relative(from: manifest.savedAt, locale: locale)).")
+                } else {
+                    Text("No connection. This is the file as it was last loaded.")
+                }
+            }
+            .font(.workSans(.footnote))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -563,7 +616,7 @@ struct FileViewerView: View {
     private func board(_ id: String, pageID: String?) async -> Board? {
         if let board = shownPages.lazy.flatMap(\.boards).first(where: { $0.id == id }) { return board }
         guard let pageID, let client = appState.client,
-              let shape = try? await client.page(fileID: file.id, pageID: pageID).objects[id],
+              let shape = try? await client.page(fileID: file.id, pageID: pageID, revision: revision).objects[id],
               let rect = shape.selrect, rect.width > 0, rect.height > 0 else { return nil }
         return Board(id: id, pageID: pageID, name: shape.name ?? "", selrect: rect)
     }
@@ -574,7 +627,7 @@ struct FileViewerView: View {
         if let frameID = link.frameID { return frameID }
         guard let index = link.index else { return nil }
         if let root = page.viewerIndex.first(where: { $0.value == index })?.key { return root }
-        let frames = try? await appState.client?.page(fileID: file.id, pageID: page.id).viewerFrameIDs
+        let frames = try? await appState.client?.page(fileID: file.id, pageID: page.id, revision: revision).viewerFrameIDs
         return frames.flatMap { index < $0.count ? $0[index] : nil }
     }
 
