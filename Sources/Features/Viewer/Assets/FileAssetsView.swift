@@ -153,7 +153,7 @@ struct FileAssetsView: View {
                         .foregroundStyle(.secondary)
                     icon.image(size: 16)
                     title.font(.workSans(.headline, weight: .semibold))
-                    Text(verbatim: count.formatted())
+                    Text(verbatim: String(count)) // Unformatted, as in Penpot (`num-assets`).
                         .font(.workSans(.subheadline))
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
@@ -308,7 +308,7 @@ struct FileAssetsView: View {
                     HStack(spacing: 8) {
                         // Penpot's type names, English in Penpot too.
                         Text(verbatim: group.type.title).font(.workSans(.headline, weight: .semibold))
-                        Text(verbatim: group.tokens.count.formatted())
+                        Text(verbatim: String(group.tokens.count))
                             .font(.workSans(.subheadline))
                             .foregroundStyle(.secondary)
                     }

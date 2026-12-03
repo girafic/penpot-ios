@@ -677,7 +677,9 @@ struct FileViewerView: View {
         ForEach(counts, id: \.icon) { item in
             HStack(spacing: 3) {
                 item.icon.image(size: 13)
-                Text(verbatim: item.count.formatted())
+                // Unformatted, as Penpot's assets panel shows them (`num-assets`): "4,592"
+                // read as a decimal to a German eye on an English phone.
+                Text(verbatim: String(item.count))
             }
             .font(.workSans(.footnote))
         }
