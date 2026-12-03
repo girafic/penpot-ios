@@ -656,14 +656,10 @@ struct FileViewerView: View {
                         HStack(spacing: 10) { assetCounts(counts) }
                     }
                     PenpotCardRow {
-                        Label {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Assets")
-                                FlowLayout(spacing: 10, lineSpacing: 2) { assetCounts(counts) }
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            AppIcon.library.image(size: AppIcon.defaultSize)
+                        VStack(alignment: .leading, spacing: 4) {
+                            AppIcon.library.label("Assets")
+                            FlowLayout(spacing: 10, lineSpacing: 2) { assetCounts(counts) }
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
