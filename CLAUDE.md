@@ -499,7 +499,12 @@ with equal evidence:
   fingerprint as `LiveFile` takes it), the boards added since below them. A board opens
   `VersionCompareView`: the version left of a divider, the board now right of it, both at
   one scale from their top-left corner. Penpot's banner, "Previewing version: …" with
-  Exit and Restore, sits at the bottom.
+  Exit and Restore, sits at the bottom. **A version is as big as the file** (Carbon:
+  217 MB): parsed whole it took ten times that (a slimmed 39 MB Carbon peaked at 405 MB on
+  iOS, 292 MB of Android heap). So it is downloaded to a file (`transportDownload`, in
+  `tmp/versions/`, one at a time), mapped, walked once for each page's byte range
+  (`JSONScanner`), and a page is decoded when it is shown (`FileVersion.summary`,
+  `fingerprints`, `pageJSON`); the same version then peaks at 110 MB.
 - `get-owned-organizations-summary` returns `[]` unless the server has the `admin-console`
   flag (SaaS does, a devenv doesn't), so the delete-account org list only shows on SaaS.
 - A resent upload chunk is rejected as `duplicate-chunk-index` on 2.18 but as
@@ -734,7 +739,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 297 tests across 27 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 299 tests across 27 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

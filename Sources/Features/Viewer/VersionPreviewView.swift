@@ -25,6 +25,11 @@ struct VersionPreviewView: View {
     @State private var phase: Phase = .loading
     @State private var version: FileVersion?
     @State private var pageID = ""
+    /// The version's pages read so far (``FileVersion/summary(_:)``): a page is read when
+    /// it is shown.
+    @State private var summaries: [String: PenpotPageSummary] = [:]
+    /// Pages that couldn't be read, with the reason.
+    @State private var pageErrors: [String: String] = [:]
     /// Each page compared with the page now; none where that failed.
     @State private var comparisons: [String: VersionComparison] = [:]
     @State private var confirmsRestore = false
@@ -69,7 +74,7 @@ struct VersionPreviewView: View {
                 }
         }
         .task { await load() }
-        .task(id: "\(version?.id ?? "")/\(pageID)") { await compare(pageID) }
+        .task(id: "\(version?.id ?? "")/\(pageID)") { await open(pageID) }
     }
 
     private var canvasPages: [CanvasPage] {
@@ -106,11 +111,19 @@ struct VersionPreviewView: View {
             EmptyStateView(title: "Preview unavailable", icon: .history,
                            description: "This Penpot server can't show earlier versions (requires Penpot 2.16 or later).")
         case .ready:
-            if let page = version?.pages.first(where: { $0.id == pageID }),
-               !page.boards.isEmpty || !(comparisons[pageID]?.added.isEmpty ?? true) {
-                grid(page)
+            if let page = summaries[pageID] {
+                if !page.boards.isEmpty || !(comparisons[pageID]?.added.isEmpty ?? true) {
+                    grid(page)
+                } else {
+                    EmptyStateView(title: "No boards on this page", icon: .board, description: nil)
+                }
+            } else if let message = pageErrors[pageID] {
+                ErrorStateView(message: message) {
+                    pageErrors[pageID] = nil
+                    Task { await open(pageID) }
+                }
             } else {
-                EmptyStateView(title: "No boards on this page", icon: .board, description: nil)
+                LoadingView()
             }
         }
     }
@@ -151,7 +164,7 @@ struct VersionPreviewView: View {
     private func compareView(_ boardID: String) -> some View {
         if let client = appState.client, let version {
             let comparison = comparisons[pageID]
-            let before = version.pages.first { $0.id == pageID }?.boards.first { $0.id == boardID }
+            let before = summaries[pageID]?.boards.first { $0.id == boardID }
             let after = comparison?.current[boardID]
             let profileID = appState.profile?.id ?? UUID().uuidString.lowercased()
             VersionCompareView(
@@ -172,8 +185,11 @@ struct VersionPreviewView: View {
         do {
             let loaded = try await client.fileVersion(fileID: fileID, snapshotID: snapshot.id)
             version = loaded
+            summaries = [:]
+            pageErrors = [:]
+            comparisons = [:]
             if !loaded.pages.contains(where: { $0.id == pageID }) {
-                pageID = loaded.pages.first { !$0.boards.isEmpty }?.id ?? loaded.pages.first?.id ?? ""
+                pageID = loaded.pages.first?.id ?? ""
             }
             phase = .ready
         } catch let error as PenpotError where error.isUnknownCommand {
@@ -185,6 +201,24 @@ struct VersionPreviewView: View {
             }
             phase = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
+    }
+
+    /// Reads the version's page, then compares it with the page now.
+    private func open(_ pageID: String) async {
+        guard let version, !pageID.isEmpty else { return }
+        if summaries[pageID] == nil {
+            do {
+                let summary = try await Task.detached(priority: .userInitiated) {
+                    try version.summary(pageID)
+                }.value
+                guard let summary else { return }
+                summaries[pageID] = summary
+            } catch {
+                pageErrors[pageID] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                return
+            }
+        }
+        await compare(pageID)
     }
 
     /// The page now (`get-page`) against the version's. A page deleted since has every

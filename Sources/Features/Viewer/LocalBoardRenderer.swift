@@ -227,7 +227,7 @@ final class LocalBoardRenderer {
         let task = Task<PenpotSVG.Page, Error> {
             let json: Data
             if let version {
-                guard let page = version.pageJSON[pageID] else { throw PenpotError.server(status: 404, body: nil) }
+                guard let page = version.pageJSON(pageID) else { throw PenpotError.server(status: 404, body: nil) }
                 json = page
             } else {
                 json = try await renders.client.pageJSON(fileID: renders.fileID, pageID: pageID, revision: revision)

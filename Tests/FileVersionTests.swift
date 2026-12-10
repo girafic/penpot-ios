@@ -54,9 +54,40 @@ final class FileVersionTests: XCTestCase {
         XCTAssertEqual(version.id, "snap-1")
         XCTAssertEqual(version.fileID, "file-1")
         XCTAssertEqual(version.pages.map(\.name), ["Screens"])
-        XCTAssertEqual(Set(version.pages[0].boards.map(\.name)), ["Home", "Profile", "Checkout"])
-        XCTAssertNotNil(version.pageJSON["page-1"])
-        XCTAssertEqual(version.fingerprints["page-1"]?.count, 3)
+        XCTAssertEqual(Set(try version.summary("page-1")?.boards.map(\.name) ?? []), ["Home", "Profile", "Checkout"])
+        XCTAssertNotNil(version.pageJSON("page-1"))
+        XCTAssertEqual(try version.fingerprints("page-1").count, 3)
+        XCTAssertNil(version.pageJSON("page-2"))
+    }
+
+    /// The version is walked, not parsed: the pages in `pages`' order with their names
+    /// (escapes and all), pointers left out, each page's JSON exactly the page.
+    func testFindsThePagesWithoutParsingTheFile() throws {
+        let tricky = #"{"id": "p2", "name": "Caf\u00e9 \"Linde\" {draft}", "objects": {"a": {"name": "}]\\", "n": -1.5e3, "ok": true, "x": null, "shapes": []}}}"#
+        let json = """
+            {"name": "File", "revn": 9, "data": {"options": {"x": [1, {"y": "]"}]},
+              "pagesIndex": {"p1": \(Self.page(homeColor: "#FF6FE0", boards: ["home"])),
+                             "p2": \(tricky),
+                             "p3": ["fragment-1", {"id": "p3"}]},
+              "pages": ["p2", "p1", "p3"]},
+             "id": "file-9"}
+            """
+        let version = try FileVersion(snapshotID: "snap-9", data: Data(json.utf8))
+        XCTAssertEqual(version.fileID, "file-9")
+        XCTAssertEqual(version.pages, [.init(id: "p2", name: "Café \"Linde\" {draft}"), .init(id: "p1", name: "Screens")])
+        let page = try XCTUnwrap(version.pageJSON("p2"))
+        let parsed = try JSONSerialization.jsonObject(with: page) as? NSDictionary
+        let expected = try JSONSerialization.jsonObject(with: Data(tricky.utf8)) as? NSDictionary
+        XCTAssertEqual(parsed, expected)
+        XCTAssertNil(version.pageJSON("p3"))
+    }
+
+    func testABrokenVersionIsAnInvalidResponse() {
+        for json in ["", "[1]", #"{"id": "f", "data": {"pagesIndex": {"p1": {"name": "x"#, #"{"data": {}}"#] {
+            XCTAssertThrowsError(try FileVersion(snapshotID: "s", data: Data(json.utf8)), json) { error in
+                guard case PenpotError.invalidResponse = error else { return XCTFail("\(error)") }
+            }
+        }
     }
 
     /// Home's rect changed color, Profile stayed, Checkout went, Onboarding came.
@@ -94,7 +125,7 @@ final class FileVersionTests: XCTestCase {
     func testVersionRendersHaveTheirOwnCacheKey() throws {
         let version = try FileVersion(snapshotID: "snap-1", data: Data(Self.snapshotJSON.utf8))
         let client = PenpotClient(baseURL: URL(string: "https://penpot.example")!)
-        let board = version.pages[0].boards[0]
+        let board = try XCTUnwrap(version.summary("page-1")?.boards.first)
         let live = BoardRenders(client: client, fileID: "file-1", revision: 7, profileID: "p")
         let old = BoardRenders(client: client, fileID: "file-1", revision: 7, profileID: "p", version: version)
         XCTAssertEqual(live.key(for: board, kind: .vector).fileID, "file-1")

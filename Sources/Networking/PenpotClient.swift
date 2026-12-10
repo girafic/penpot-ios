@@ -34,7 +34,7 @@ final class PenpotClient: Sendable {
         try await send(queryRequest(command, params: params), as: type)
     }
 
-    private func queryRequest(_ command: String, params: [String: String]) throws -> URLRequest {
+    func queryRequest(_ command: String, params: [String: String]) throws -> URLRequest {
         guard var components = URLComponents(url: commandURL(command), resolvingAgainstBaseURL: false) else {
             throw PenpotError.invalidURL
         }
@@ -278,6 +278,28 @@ final class PenpotClient: Sendable {
         } catch let error as URLError where Self.isRetriableTransportError(error) {
             return try await session.data(for: request)
         }
+    }
+
+    /// Like ``transportData(for:)``, the body written to a file instead of held in memory
+    /// (a design system's version runs to hundreds of MB). The caller owns the file; an
+    /// answer outside 2xx is read back and mapped like ``rawQuery(_:params:)``'s.
+    func transportDownload(for request: URLRequest, to destination: URL) async throws {
+        #if DEBUG
+        if NetworkStatus.simulatesOffline { throw URLError(.notConnectedToInternet) }
+        #endif
+        let request = Self.identified(request)
+        let (location, response): (URL, URLResponse)
+        do {
+            (location, response) = try await session.download(for: request)
+        } catch let error as URLError where Self.isRetriableTransportError(error) {
+            (location, response) = try await session.download(for: request)
+        }
+        defer { try? FileManager.default.removeItem(at: location) }
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            _ = try Self.checkedBody((try? Data(contentsOf: location)) ?? Data(), response: response)
+        }
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.moveItem(at: location, to: destination)
     }
 
     /// Like ``transportData(for:)`` but without the transient-failure retry — for

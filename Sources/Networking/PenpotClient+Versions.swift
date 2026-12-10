@@ -34,9 +34,23 @@ extension PenpotClient {
     /// version" loads it. Older servers don't know the command
     /// (``PenpotError/isUnknownCommand``). A version of a big file is as big as the file.
     func fileVersion(fileID: String, snapshotID: String) async throws -> FileVersion {
-        let data = try await rawQuery("get-file-snapshot", params: ["file-id": fileID, "id": snapshotID])
+        // Downloaded to a file and mapped from there (``FileVersion``): held in memory,
+        // a design system's version alone took hundreds of MB. One at a time: what an
+        // earlier preview left (the app ended before it closed) goes first.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("versions", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("\(snapshotID)-\(UUID().uuidString).json")
+        let request = try queryRequest("get-file-snapshot", params: ["file-id": fileID, "id": snapshotID])
+        try await transportDownload(for: request, to: file)
         return try await Task.detached(priority: .userInitiated) {
-            try FileVersion(snapshotID: snapshotID, data: data)
+            do {
+                let data = try Data(contentsOf: file, options: .alwaysMapped)
+                return try FileVersion(snapshotID: snapshotID, data: data, file: file)
+            } catch {
+                try? FileManager.default.removeItem(at: file)
+                throw error
+            }
         }.value
     }
 
