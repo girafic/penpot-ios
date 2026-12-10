@@ -22,7 +22,7 @@ struct LoadingView: View {
 }
 
 /// Size for the large glyph shown in `ContentUnavailableView`-style empty/error states.
-private let emptyStateIconSize: CGFloat = 48
+let emptyStateIconSize: CGFloat = 48
 
 struct ErrorStateView: View {
     let message: String

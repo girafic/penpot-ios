@@ -521,6 +521,12 @@ with equal evidence:
   retries once without it on that 400 (`PenpotClient+Import.swift`).
 - 2.19 locks an account after repeated failed logins: a 429 with `code: account-locked`
   and the remaining seconds in `ttl`. `PenpotError` turns it into minutes.
+- **A file one has no access to** answers `get-file` with a 404 `object-not-found`, like a
+  deleted one. Penpot's "no permission" page (`request-access*`, `ui/static.cljs`) tells
+  them apart with `get-file-info` (no session needed, `deletedAt`) and offers "Request
+  access" (`create-team-access-request` with `file-id` and `is-viewer`, mailing the team's
+  owner; again within a day is a 400 `request-already-sent`): `RequestAccessView` in the
+  file screen, which then hides the file's actions.
 - A failed login is a 400 with a `code` Penpot's login form words itself
   (`ui/auth/login.cljs`): `wrong-credentials` and `account-without-password` (an account
   that signs in with Google, GitHub, …) as "Email or password is incorrect.",

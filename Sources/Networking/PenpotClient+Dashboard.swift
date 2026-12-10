@@ -23,6 +23,23 @@ extension PenpotClient {
         try await mutation("has-file-libraries", params: ["file-id": fileID], as: Bool.self)
     }
 
+    /// Whether a file exists and isn't deleted, whoever may read it (`get-file-info`, no
+    /// session needed, Penpot ≥ 2.2): what tells a file one has no access to from one that
+    /// is gone, as Penpot's own "no permission" page asks.
+    func fileExists(id: String) async throws -> Bool {
+        struct Info: Decodable { let id: String; let deletedAt: String? }
+        let info = try await query("get-file-info", params: ["id": id], as: Info.self)
+        return info.deletedAt == nil
+    }
+
+    /// Asks the owner of the file's team to invite the profile (`create-team-access-request`,
+    /// Penpot ≥ 2.2), as the view mode does (`is-viewer`). A second request within a day is
+    /// a 400 `request-already-sent`.
+    func requestAccess(fileID: String) async throws {
+        _ = try await mutation("create-team-access-request",
+                               params: ["file-id": fileID, "is-viewer": true], as: EmptyResponse.self)
+    }
+
     /// Aggregate metrics of a file (`get-file-stats`, Penpot ≥ 2.17): page/layer/asset
     /// counts and library links, without downloading page data. Older servers answer
     /// with an unknown-command 404 (``PenpotError/isUnknownCommand``).

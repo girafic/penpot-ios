@@ -40,6 +40,8 @@ struct FileViewerView: View {
     @State private var showsFirstPageOnly = false
     @State private var isLoading = true
     @State private var errorMessage: String?
+    /// The file exists, but its team isn't one's own: Penpot's "no permission" page.
+    @State private var noAccess = false
     /// The server can't be reached: the grid shows the outline the device had.
     @State private var isOffline = false
     @State private var loadedProjectID: String?
@@ -82,7 +84,7 @@ struct FileViewerView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Cancel") { withAnimation { selectedBoards = nil } }
                     }
-                } else {
+                } else if !noAccess {
                     fileToolbar
                 }
             }
@@ -225,6 +227,8 @@ struct FileViewerView: View {
     private var content: some View {
         if isLoading && (pages.isEmpty || (showsFirstPageOnly && !hasAnyContent)) {
             LoadingView(message: "Loading file…")
+        } else if noAccess, !hasAnyContent {
+            RequestAccessView(fileID: file.id)
         } else if let errorMessage, !hasAnyContent {
             ErrorStateView(message: errorMessage) { Task { await load() } }
         } else if !hasAnyContent, assets?.isEmpty ?? true {
@@ -527,6 +531,11 @@ struct FileViewerView: View {
                 appState.logout()
             } else {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                // Penpot answers "not found" for a file one may not read; it shows its "no
+                // permission" page when the file exists (`get-file-info`).
+                if (error as? PenpotError)?.serverErrorCode == "object-not-found", !hasAnyContent {
+                    noAccess = (try? await client.fileExists(id: file.id)) ?? false
+                }
             }
         }
         isLoading = false
