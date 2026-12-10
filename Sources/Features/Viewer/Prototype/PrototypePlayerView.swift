@@ -209,7 +209,8 @@ struct PrototypePlayerView: View {
     private var stageArea: some View {
             ZStack {
                 Color.penpotPage.ignoresSafeArea()
-                if let model, let renders {
+                // Nothing to play where the view mode shows no board, as in Penpot.
+                if let model, let renders, startBoard != nil {
                     PrototypeStage(handle: stage, zoom: zoom,
                                    onLoadingChange: { isRendering = $0 },
                                    onBoardChange: { currentBoardID = $0; renderFailed = false },
@@ -243,9 +244,8 @@ struct PrototypePlayerView: View {
                         Task { await loadPage() }
                     }
                 } else if model != nil, startBoard == nil {
-                    // Penpot shows this whenever every board is hidden in the view mode;
-                    // here the board played from or a flow's start still plays, so it is
-                    // only for a page with nothing to play, never over a board.
+                    // Penpot's "No boards found on the page.": every board of the page is
+                    // hidden in the view mode (or there is none), whatever was played from.
                     EmptyStateView(title: "No boards on this page", icon: .board)
                 } else if model != nil, !isRendering, renderFailed, currentBoardID == nil {
                     ErrorStateView(message: .appLocalized("Couldn't load the presentation.")) {

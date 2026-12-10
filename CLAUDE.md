@@ -576,6 +576,14 @@ with equal evidence:
     on a board wider than the screen, which the swipe scrolls instead. Loading never
     shows over the middle of the design: a small pencil sits in the bottom trailing
     corner, in line with the counter.
+  - boards hidden in the view mode ("Show in view mode" off, `hide-in-viewer`; Penpot sets
+    it on a board put into another board and keeps it when it's taken out) are never shown,
+    as in Penpot (`data/viewer.cljs`): playing starts at the board played from or the
+    first flow's start only when the view mode shows it, else at its first board; a link
+    to a hidden board goes to the first board too (`go-to-frame` falls back to index 0),
+    and only closes the overlays when that one is on screen; overlays open hidden boards
+    (`all-frames`). Where the view mode shows no board, the page shows "No boards on this
+    page" and plays nothing (`PrototypeModel.viewerBoard(for:)`).
   - Penpot's flow menu (`flows-menu*`, the view mode's header): on a page with flows, a
     button in the bottom trailing corner shows ▷, the flow playing (picked, or the one
     whose start the player began at) and ▾; a tap lists the flows, the one playing ticked,

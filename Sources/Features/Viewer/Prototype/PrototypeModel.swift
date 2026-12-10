@@ -60,13 +60,20 @@ struct PrototypeModel {
         return Board(id: id, pageID: pageID, name: shape.name ?? "", selrect: rect)
     }
 
-    /// Where playing starts: `preferred` when it is a board of this page (the board the
-    /// user played from), else the first flow's start, else the viewer's first board.
+    /// Where playing starts, as Penpot's view mode picks it: `preferred` (the board played
+    /// from) when the view mode shows it, else its first board; without one, the first
+    /// flow's start (`go-to-frame-auto`). Nil when the view mode shows no board at all:
+    /// Penpot then shows "No boards found on the page.", whatever was asked for.
     func startBoard(preferred: String?) -> String? {
-        if let preferred, board(preferred) != nil { return preferred }
-        if let start = flows.lazy.compactMap(\.startingFrame).first(where: { board($0) != nil }) {
-            return start
-        }
+        if let preferred { return viewerBoard(for: preferred) }
+        return viewerBoard(for: flows.first?.startingFrame)
+    }
+
+    /// The board going to `id` shows, as Penpot's viewer does (`go-to-frame`): `id` when
+    /// the view mode shows it, else its first board, also for a link to a board hidden in
+    /// the view mode. Overlays are the exception: they open hidden boards too.
+    func viewerBoard(for id: String?) -> String? {
+        if let id, viewerBoards.contains(id) { return id }
         return viewerBoards.first
     }
 

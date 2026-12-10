@@ -138,14 +138,14 @@ final class PrototypeModelTests: XCTestCase {
         XCTAssertEqual(model.flows.map(\.name), ["Checkout", "Onboarding"])
         XCTAssertEqual(model.startBoard(preferred: "next"), "next")
         XCTAssertEqual(model.startBoard(preferred: nil), "home", "the first flow by name")
-        XCTAssertEqual(model.startBoard(preferred: "button"), "home", "not a board")
+        XCTAssertEqual(model.startBoard(preferred: "button"), "next", "not a board: the viewer's first")
         XCTAssertEqual(model.board("next")?.selrect.width, 400)
         XCTAssertNil(model.board("button"))
     }
 
-    /// Every board hidden in the view mode: Penpot's viewer has nothing to page through,
-    /// but the flow's start still plays (the player shows no empty state over it).
-    func testFlowStartPlaysWhenEveryBoardIsHiddenInTheViewer() throws {
+    /// Every board hidden in the view mode: Penpot's viewer shows "No boards found on the
+    /// page.", whatever is asked for (a flow, the board played from).
+    func testNothingPlaysWhenEveryBoardIsHiddenInTheViewer() throws {
         let json = """
         {"id": "page-1", "name": "Hidden",
          "flows": {"f": {"id": "f", "name": "Order", "startingFrame": "menu"}},
@@ -159,14 +159,33 @@ final class PrototypeModelTests: XCTestCase {
         let page = try JSONDecoder.penpot.decode(PenpotPage.self, from: Data(json.utf8))
         let model = PrototypeModel(pageID: "page-1", page: page)
         XCTAssertTrue(model.viewerBoards.isEmpty)
-        XCTAssertEqual(model.startBoard(preferred: nil), "menu")
-        XCTAssertEqual(model.startBoard(preferred: "detail"), "detail")
+        XCTAssertNil(model.startBoard(preferred: nil), "the flow's start is hidden")
+        XCTAssertNil(model.startBoard(preferred: "detail"), "the board played from is hidden")
+        XCTAssertNil(model.viewerBoard(for: "detail"), "a link goes nowhere")
+    }
 
-        let noFlows = json.replacingOccurrences(
-            of: #""flows": {"f": {"id": "f", "name": "Order", "startingFrame": "menu"}},"#, with: "")
-        let bare = try JSONDecoder.penpot.decode(PenpotPage.self, from: Data(noFlows.utf8))
-        XCTAssertNil(PrototypeModel(pageID: "page-1", page: bare).startBoard(preferred: nil),
-                     "nothing to play: the empty state")
+    /// One board shown in the view mode: links to the hidden ones, a hidden flow start and
+    /// a hidden board played from all lead to it, as Penpot's `go-to-frame` falls back to
+    /// index 0.
+    func testHiddenBoardsLeadToTheViewersFirstBoard() throws {
+        let json = """
+        {"id": "page-1", "name": "Partly hidden",
+         "flows": {"f": {"id": "f", "name": "Order", "startingFrame": "detail"}},
+         "objects": {
+           "\(root)": {"id": "\(root)", "type": "frame", "shapes": ["menu", "detail"]},
+           "menu": {"id": "menu", "type": "frame", "parentId": "\(root)",
+                    "selrect": {"x": 0, "y": 0, "width": 390, "height": 844}},
+           "detail": {"id": "detail", "type": "frame", "parentId": "\(root)", "hideInViewer": true,
+                      "selrect": {"x": 500, "y": 0, "width": 390, "height": 844}}}}
+        """
+        let page = try JSONDecoder.penpot.decode(PenpotPage.self, from: Data(json.utf8))
+        let model = PrototypeModel(pageID: "page-1", page: page)
+        XCTAssertEqual(model.viewerBoards, ["menu"])
+        XCTAssertEqual(model.startBoard(preferred: nil), "menu")
+        XCTAssertEqual(model.startBoard(preferred: "detail"), "menu")
+        XCTAssertEqual(model.startBoard(preferred: "menu"), "menu")
+        XCTAssertEqual(model.viewerBoard(for: "detail"), "menu")
+        XCTAssertNotNil(model.board("detail"), "an overlay still opens it")
     }
 
     // MARK: Actions

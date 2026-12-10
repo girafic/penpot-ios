@@ -361,9 +361,10 @@ final class PrototypeStageView: UIView {
         show(boardID, transition: .instant, preserveScroll: false, remember: false)
     }
 
-    /// Plays `flow` from its start, as Penpot's flow menu does, and names it on the menu.
+    /// Plays `flow` from its start, as Penpot's flow menu does, and names it on the menu. A
+    /// start hidden in the view mode gives way to its first board, as there.
     func start(_ flow: PrototypeFlow) {
-        guard let model, let renders, let start = flow.startingFrame, model.board(start) != nil else { return }
+        guard let model, let renders, let start = model.viewerBoard(for: flow.startingFrame) else { return }
         play(model, renders: renders, from: start)
         currentFlowID = flow.id
         updateNavigation()
@@ -380,7 +381,7 @@ final class PrototypeStageView: UIView {
             documents[id] = nil
         }
         guard let id = current?.boardID, !busy else { return }
-        if model.board(id) != nil {
+        if model.viewerBoards.contains(id) {
             show(id, transition: .instant, preserveScroll: true, remember: false)
         } else if let start = model.startBoard(preferred: nil) {
             show(start, transition: .instant, preserveScroll: false, remember: false)
@@ -565,8 +566,15 @@ final class PrototypeStageView: UIView {
         for interaction in hit.interactions {
             switch PrototypeAction(interaction) {
             case let .navigate(destination, animation, preserveScroll):
-                show(destination, transition: PrototypeTransition(animation),
-                     preserveScroll: preserveScroll, remember: true)
+                // A board hidden in the view mode is never shown: Penpot goes to its first
+                // board instead, and only closes the overlays when that is the one on screen.
+                guard let target = model.viewerBoard(for: destination) else { continue }
+                if target != destination, target == viewport.boardID {
+                    show(target, transition: .instant, preserveScroll: true, remember: false)
+                } else {
+                    show(target, transition: target == destination ? PrototypeTransition(animation) : .instant,
+                         preserveScroll: target == destination && preserveScroll, remember: true)
+                }
             case .back:
                 // Penpot goes back in the browser's history, without an animation.
                 guard !busy, let previous = history.popLast() else { continue }
