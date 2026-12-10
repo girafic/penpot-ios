@@ -14,6 +14,8 @@ final class PrototypeStageView: UIView {
     var onExitFullScreen: () -> Void = {}
     /// The counter was tapped: show the page's boards (Penpot's thumbnails panel).
     var onShowBoards: () -> Void = {}
+    /// The flow menu came or went: the loading pencil makes room for it.
+    var onFlowMenuChange: (Bool) -> Void = { _ in }
     var onSelectThread: (CommentThread) -> Void = { _ in }
     /// A tap on the board in comments mode: the position on the page and the board.
     var onPlaceComment: (Point, String) -> Void = { _, _ in }
@@ -62,6 +64,7 @@ final class PrototypeStageView: UIView {
             guard isRightToLeft != oldValue else { return }
             previousButton.configuration?.image = Self.icon(isRightToLeft ? "ic-arrow-right" : "ic-arrow-left", size: 18)
             nextButton.configuration?.image = Self.icon(isRightToLeft ? "ic-arrow-left" : "ic-arrow-right", size: 18)
+            flowButton.isRightToLeft = isRightToLeft
             setNeedsLayout()
         }
     }
@@ -129,8 +132,12 @@ final class PrototypeStageView: UIView {
     private var previousButton: UIButton!
     private var nextButton: UIButton!
     private var firstButton: UIButton!
+    private let flowButton = FlowMenuButton()
     private let counter = PaddedLabel()
-    private var controls: [UIView] { [previousButton, nextButton, firstButton, counter, hint] }
+    private var controls: [UIView] { [previousButton, nextButton, firstButton, flowButton, counter, hint] }
+    /// The flow playing, by its id: the one picked from the flow menu, or the one whose
+    /// start the player began at. Penpot's flow menu names it too.
+    private var currentFlowID: String?
 
     @objc private func heldToExit(_ recognizer: UILongPressGestureRecognizer) {
         guard recognizer.state == .began, isFullScreen else { return }
@@ -198,7 +205,7 @@ final class PrototypeStageView: UIView {
             // Not in comments mode, where a touch and hold moves a pin, nor on a button.
             guard current != nil, !isCommenting else { return false }
             let location = recognizer.location(in: self)
-            let buttons: [UIView] = [previousButton, nextButton, firstButton, counter]
+            let buttons: [UIView] = [previousButton, nextButton, firstButton, flowButton, counter]
             return !buttons.contains { !$0.isHidden && $0.frame.contains(location) }
         }
         guard recognizer is UISwipeGestureRecognizer else { return super.gestureRecognizerShouldBegin(recognizer) }
@@ -307,6 +314,11 @@ final class PrototypeStageView: UIView {
         firstButton = makeNavigationButton(AppIcon.restore.assetName, label: .appLocalized("Go to the first board")) { [weak self] in
             self?.goToFirstBoard()
         }
+        flowButton.isHidden = true
+        flowButton.onVisibilityChange = { [weak self] visible in
+            // Not inside SwiftUI's update of the stage, which this may run in.
+            Task { @MainActor in self?.onFlowMenuChange(visible) }
+        }
         counter.font = WorkSans.uiFont(for: .regular, size: 13)
         counter.textColor = .penpotForegroundSecondary
         counter.backgroundColor = .penpotPage
@@ -345,7 +357,16 @@ final class PrototypeStageView: UIView {
         history = []
         self.model = model
         self.renders = renders
+        currentFlowID = model.flows.first { $0.startingFrame == boardID }?.id
         show(boardID, transition: .instant, preserveScroll: false, remember: false)
+    }
+
+    /// Plays `flow` from its start, as Penpot's flow menu does, and names it on the menu.
+    func start(_ flow: PrototypeFlow) {
+        guard let model, let renders, let start = flow.startingFrame, model.board(start) != nil else { return }
+        play(model, renders: renders, from: start)
+        currentFlowID = flow.id
+        updateNavigation()
     }
 
     /// The page changed live (``LiveFile``): what is drawn at another revision now is drawn
@@ -416,7 +437,22 @@ final class PrototypeStageView: UIView {
         let bottom = bounds.maxY - insets.bottom - 8 - 38
         place(firstButton, at: leading, width: 34, height: 38, y: bottom, fromLeading: true)
         let counterWidth = max(76, counter.intrinsicContentSize.width)
-        counter.frame = CGRect(x: bounds.midX - counterWidth / 2, y: bottom, width: counterWidth, height: 38)
+        // The flow menu at the trailing edge (the loading pencil then sits above it). The
+        // counter is centred, and moves towards the first board's button where the flow's
+        // name needs the room; the name ends in an ellipsis only where even that is not
+        // enough. Where not even the icons fit, the player's ⋮ menu has the flows.
+        let leadingInset = isRightToLeft ? insets.right : insets.left
+        let trailingInset = isRightToLeft ? insets.left : insets.right
+        let counterMinimum = leadingInset + 8 + 34 + 8
+        let room = bounds.width - counterMinimum - counterWidth - 8 - 8 - trailingInset
+        let flowWidth = min(flowButton.intrinsicContentSize.width, room)
+        flowButton.isSqueezedOut = flowWidth < flowButton.minimumWidth
+        place(flowButton, at: trailing, width: max(0, flowWidth), height: 38, y: bottom, fromLeading: false)
+        let flowStart = bounds.width - trailingInset - 8 - flowWidth
+        let centred = bounds.width / 2 - counterWidth / 2
+        let counterStart = flowButton.isHidden ? centred : min(centred, flowStart - 8 - counterWidth)
+        counter.frame = CGRect(x: bounds.minX + (isRightToLeft ? bounds.width - counterStart - counterWidth : counterStart),
+                               y: bottom, width: counterWidth, height: 38)
         let hintWidth = min(bounds.width - insets.left - insets.right - 32, 340)
         let hintSize = hint.sizeThatFits(CGSize(width: hintWidth, height: .greatestFiniteMagnitude))
         hint.frame = CGRect(x: bounds.midX - hintSize.width / 2, y: insets.top + 16,
@@ -432,6 +468,7 @@ final class PrototypeStageView: UIView {
         previousButton.isHidden = !visible || (index ?? 0) == 0
         nextButton.isHidden = !visible || index.map { $0 + 1 >= boards.count } ?? true
         firstButton.isHidden = !visible
+        updateFlowMenu(visible: visible)
         counter.isHidden = !visible || index == nil
         if let index {
             counter.text = "\((index + 1).formatted()) / \(boards.count.formatted())"
@@ -455,6 +492,25 @@ final class PrototypeStageView: UIView {
     }
 
     @objc private func counterTapped() { onShowBoards() }
+
+    /// Penpot's flow menu (`flows-menu*` in the view mode's header): the flow playing, and
+    /// a tap lists the page's flows, the one playing ticked. Only on a page with flows.
+    private func updateFlowMenu(visible: Bool) {
+        let flows = model?.flows ?? []
+        flowButton.isWanted = visible && !flows.isEmpty
+        guard !flows.isEmpty else { return }
+        if let id = currentFlowID, !flows.contains(where: { $0.id == id }) { currentFlowID = nil }
+        let current = flows.first { $0.id != nil && $0.id == currentFlowID }
+        flowButton.title = current?.name
+        let tick = Self.icon(AppIcon.tick.assetName, size: 16)
+        flowButton.menu = UIMenu(children: flows.map { flow in
+            let isCurrent = flow.id != nil && flow.id == current?.id
+            return UIAction(title: flow.name ?? "", image: isCurrent ? tick : nil) { [weak self] _ in
+                self?.start(flow)
+            }
+        })
+        setNeedsLayout()
+    }
 
     private func goToFirstBoard() {
         guard let first = model?.viewerBoards.first, first != current?.boardID else { return }
@@ -1275,6 +1331,107 @@ private final class LaserDotView: UIView {
         UIView.animate(withDuration: visible ? 0.1 : 0.25, delay: 0, options: [.beginFromCurrentState]) {
             self.alpha = visible ? 1 : 0
         }
+    }
+}
+
+/// The prototype's flow menu at the bottom of the stage: Penpot's play icon, the name of
+/// the flow playing and its dropdown arrow, styled like the navigation buttons beside it.
+/// A tap shows the page's flows (`menu`).
+final class FlowMenuButton: UIButton {
+    private let playIcon = UIImageView()
+    private let arrow = UIImageView()
+    private let label = UILabel()
+    private static let inset: CGFloat = 10
+    private static let iconSize: CGFloat = 14
+    private static let spacing: CGFloat = 6
+
+    /// The flow's name; none before a flow was started.
+    var title: String? {
+        didSet {
+            label.text = title
+            label.isHidden = (title ?? "").isEmpty
+            accessibilityValue = title
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+    }
+
+    /// Shown or hidden: the stage tells the player.
+    var onVisibilityChange: (Bool) -> Void = { _ in }
+
+    /// The page has flows and the navigation shows.
+    var isWanted = false { didSet { updateVisibility() } }
+    /// Too little room beside the counter, even for the icons.
+    var isSqueezedOut = false { didSet { updateVisibility() } }
+
+    /// The play icon on the right, the arrow on the left.
+    var isRightToLeft = false { didSet { setNeedsLayout() } }
+
+    /// Both icons and the room around them.
+    var minimumWidth: CGFloat { Self.inset * 2 + Self.iconSize * 2 + Self.spacing }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        var configuration = UIButton.Configuration.plain()
+        configuration.background.backgroundColor = .penpotPage
+        configuration.background.strokeColor = .penpotSurface
+        configuration.background.strokeWidth = 1
+        configuration.background.cornerRadius = 8
+        self.configuration = configuration
+        playIcon.image = Self.icon("ic-play")
+        arrow.image = Self.icon("ic-arrow-down")
+        label.font = WorkSans.uiFont(for: .regular, size: 13)
+        label.textColor = .label
+        label.lineBreakMode = .byTruncatingTail
+        label.isHidden = true
+        for view in [playIcon, label, arrow] as [UIView] {
+            view.isUserInteractionEnabled = false
+            addSubview(view)
+        }
+        showsMenuAsPrimaryAction = true
+        accessibilityLabel = .appLocalized("Flow starts")
+        configurationUpdateHandler = { [weak self] button in
+            let color: UIColor = button.isHighlighted ? .penpotAccent : .penpotForegroundSecondary
+            self?.playIcon.tintColor = color
+            self?.arrow.tintColor = color
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    private static func icon(_ name: String) -> UIImage? {
+        guard let image = UIImage(named: name) else { return nil }
+        let side = CGSize(width: iconSize, height: iconSize)
+        return UIGraphicsImageRenderer(size: side).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: side))
+        }.withRenderingMode(.alwaysTemplate)
+    }
+
+    private func updateVisibility() {
+        let hidden = !isWanted || isSqueezedOut
+        guard hidden != isHidden else { return }
+        isHidden = hidden
+        onVisibilityChange(!hidden)
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let text = label.isHidden ? 0 : ceil(label.intrinsicContentSize.width) + Self.spacing
+        return CGSize(width: minimumWidth + text, height: 38)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let rightToLeft = isRightToLeft
+        let size = Self.iconSize
+        let y = (bounds.height - size) / 2
+        let start = rightToLeft ? bounds.maxX - Self.inset - size : Self.inset
+        let end = rightToLeft ? Self.inset : bounds.maxX - Self.inset - size
+        playIcon.frame = CGRect(x: start, y: y, width: size, height: size)
+        arrow.frame = CGRect(x: end, y: y, width: size, height: size)
+        let textWidth = max(0, bounds.width - minimumWidth - Self.spacing)
+        let textX = rightToLeft ? end + size + Self.spacing : start + size + Self.spacing
+        label.frame = CGRect(x: textX, y: 0, width: textWidth, height: bounds.height)
+        label.textAlignment = rightToLeft ? .right : .left
     }
 }
 

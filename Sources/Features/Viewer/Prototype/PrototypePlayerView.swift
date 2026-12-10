@@ -33,6 +33,8 @@ struct PrototypePlayerView: View {
     @State private var isRendering = false
     @State private var renderFailed = false
     @State private var currentBoardID: String?
+    /// The stage shows its flow menu in the bottom trailing corner.
+    @State private var showsFlowMenu = false
     @State private var zoom: PrototypeZoom = .fit
     @State private var isFullScreen = false
     /// Full screen keeps the prototype inside the safe area: clear of the camera housing,
@@ -218,6 +220,7 @@ struct PrototypePlayerView: View {
                                    presentsOnExternalDisplay: settings.prototypeOnExternalDisplay,
                                    onExitFullScreen: { withAnimation { isFullScreen = false } },
                                    onShowBoards: { withAnimation { showsBoards.toggle() } },
+                                   onFlowMenuChange: { showsFlowMenu = $0 },
                                    isCommenting: isCommenting,
                                    threads: pins,
                                    threadsKey: "\(threadsRevision) \(selectedPageID) \(String(describing: settings.commentFilters))",
@@ -254,7 +257,8 @@ struct PrototypePlayerView: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if isLoading { loadingBadge }
+                // Above the flow menu, which has that corner.
+                if isLoading { loadingBadge.padding(.bottom, showsFlowMenu ? 46 : 0) }
             }
     }
 
@@ -442,14 +446,11 @@ struct PrototypePlayerView: View {
                 }
                 Button { showsThreadList = true } label: { Text("Comments in this file") }
             }
-            if let model, !model.flows.isEmpty {
+            // With the navigation showing, the flows have their own menu at the bottom.
+            if let model, !model.flows.isEmpty, !settings.prototypeNavigation {
                 Section("Flow starts") {
                     ForEach(model.flows, id: \.id) { flow in
-                        Button {
-                            if let start = flow.startingFrame, let renders {
-                                stage.view?.play(model, renders: renders, from: start)
-                            }
-                        } label: {
+                        Button { stage.view?.start(flow) } label: {
                             Text(verbatim: flow.name ?? "")
                         }
                     }
@@ -487,6 +488,7 @@ struct PrototypeStage: UIViewRepresentable {
     let presentsOnExternalDisplay: Bool
     let onExitFullScreen: () -> Void
     let onShowBoards: () -> Void
+    let onFlowMenuChange: (Bool) -> Void
     let isCommenting: Bool
     let threads: [CommentThread]
     /// Changes when the pins do: a load, another page or other comment filters.
@@ -523,6 +525,7 @@ struct PrototypeStage: UIViewRepresentable {
         view.isRightToLeft = context.environment.layoutDirection == .rightToLeft
         view.zoom = zoom
         view.onShowBoards = onShowBoards
+        view.onFlowMenuChange = onFlowMenuChange
         view.onSelectThread = onSelectThread
         view.onPlaceComment = onPlaceComment
         view.onMoveThread = onMoveThread

@@ -570,6 +570,15 @@ with equal evidence:
     on a board wider than the screen, which the swipe scrolls instead. Loading never
     shows over the middle of the design: a small pencil sits in the bottom trailing
     corner, in line with the counter.
+  - Penpot's flow menu (`flows-menu*`, the view mode's header): on a page with flows, a
+    button in the bottom trailing corner shows ▷, the flow playing (picked, or the one
+    whose start the player began at) and ▾; a tap lists the flows, the one playing ticked,
+    and a pick plays it from its start. The phone's bar has no room for it, and in the ⋮
+    menu, below zoom and full screen, testers didn't find the flows. The counter moves
+    from the centre towards "go to the first board" where the name needs the room; the
+    name ends in an ellipsis only where even that isn't enough. The loading pencil then
+    sits above the menu. With the navigation hidden, the flows are in the ⋮ menu instead
+    (`FlowMenuButton`; Android `FlowMenu`).
   - the counter (or "Boards" in ⋮) opens Penpot's thumbnails panel
     (`viewer/thumbnails.cljs`, `PrototypeBoardStrip`): "n boards", a row of previews
     with names, the board on screen marked; a pick goes there like the pagination and
