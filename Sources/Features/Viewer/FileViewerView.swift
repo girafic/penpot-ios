@@ -153,7 +153,8 @@ struct FileViewerView: View {
             // Restore bumps revn and regenerates all thumbnails server-side — reload so
             // boards re-fetch (new media ids, so no cache invalidation needed).
             .sheet(isPresented: $showVersions) {
-                VersionsSheet(fileID: file.id, teamID: teamID,
+                VersionsSheet(fileID: file.id, teamID: teamID, revision: revision,
+                              liveRevision: { live.revision(of: $0) },
                               onRestored: { Task { await load() } })
             }
             .sheet(isPresented: $showFileInfo) {

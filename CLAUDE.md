@@ -484,9 +484,22 @@ with equal evidence:
   both WebViews hide it with `[class*='cookie' i]`. Without the `i` the banner stays up.
 - Server-version requirements are mostly **author annotations, not runtime gates**: import
   ≥ 1.15, templates ≥ 1.19, @mentions ≥ 2.7 (a 400 is retried once without mentions),
-  Recently Deleted ≥ 2.12 / restore ≥ 2.13, versions ≥ 2.4, font upload ≥ 2.17, file info
-  (`get-file-stats`) ≥ 2.17, owned-organizations warning ≥ 2.18. Only font upload, version
-  history and file info surface an explicit "unsupported" state.
+  Recently Deleted ≥ 2.12 / restore ≥ 2.13, versions ≥ 2.4, a version's preview ≥ 2.16,
+  font upload ≥ 2.17, file info (`get-file-stats`) ≥ 2.17, owned-organizations warning
+  ≥ 2.18. Only font upload, version history, a version's preview and file info surface an
+  explicit "unsupported" state.
+- **A version's content is `get-file-snapshot`** (≥ 2.16; `file-id`, `id`): the file as
+  `get-file` sends it with the version's pages, their pointers materialized by the server,
+  what Penpot's own "Preview version" (`enter-preview`, `data/workspace/versions.cljs`)
+  loads. A tap on a version in the versions sheet opens it read-only
+  (`VersionPreviewView`, `FileVersion`): its boards drawn on the device
+  (`BoardRenders.version`, cached as `<file>@<snapshot>` at revision 0; never the
+  exporter, which draws the file as it is), marked where they changed or were deleted
+  since (`VersionComparison`: the page now from `get-page`, each board's subtree
+  fingerprint as `LiveFile` takes it), the boards added since below them. A board opens
+  `VersionCompareView`: the version left of a divider, the board now right of it, both at
+  one scale from their top-left corner. Penpot's banner, "Previewing version: …" with
+  Exit and Restore, sits at the bottom.
 - `get-owned-organizations-summary` returns `[]` unless the server has the `admin-console`
   flag (SaaS does, a devenv doesn't), so the delete-account org list only shows on SaaS.
 - A resent upload chunk is rejected as `duplicate-chunk-index` on 2.18 but as
@@ -721,12 +734,13 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 290 tests across 26 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 297 tests across 27 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
-PDFs, the file's search index, files kept offline, and a WebKit SVG→PDF probe). No UI
+PDFs, the file's search index, files kept offline, a version against the file now, and a
+WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

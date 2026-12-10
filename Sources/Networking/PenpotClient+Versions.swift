@@ -29,6 +29,17 @@ extension PenpotClient {
             .sorted { $0.sortKey > $1.sortKey }
     }
 
+    /// A version's content for a read-only preview (`get-file-snapshot`, Penpot ≥ 2.16): the
+    /// file as it was, its pointers materialized by the server, as Penpot's own "Preview
+    /// version" loads it. Older servers don't know the command
+    /// (``PenpotError/isUnknownCommand``). A version of a big file is as big as the file.
+    func fileVersion(fileID: String, snapshotID: String) async throws -> FileVersion {
+        let data = try await rawQuery("get-file-snapshot", params: ["file-id": fileID, "id": snapshotID])
+        return try await Task.detached(priority: .userInitiated) {
+            try FileVersion(snapshotID: snapshotID, data: data)
+        }.value
+    }
+
     /// Saves the file's current state as a named version (`create-file-snapshot`).
     ///
     /// 2.7.x stamps freshly created user snapshots with a future `deleted-at`; only a

@@ -23,6 +23,8 @@ struct BoardImage: View {
     /// Penpot's thumbnail of a board that changed since (``LiveFile``): shown until the
     /// new preview is drawn, rather than an empty placeholder.
     var staleMediaID: String? = nil
+    /// A version of the file (``FileVersion``): the board as it was then.
+    var version: FileVersion? = nil
 
     @State private var preview: UIImage?
     @State private var isRendering = false
@@ -42,7 +44,7 @@ struct BoardImage: View {
                     placeholder
                 }
             }
-            .task(id: "\(board.id)@\(revision ?? 0)") { await renderPreview() }
+            .task(id: "\(board.id)@\(revision ?? 0)@\(version?.id ?? "")") { await renderPreview() }
         }
     }
 
@@ -64,7 +66,7 @@ struct BoardImage: View {
         guard let client = shareLinkClient ?? appState.client else { return }
         let renders = BoardRenders(client: client, fileID: fileID, revision: revision,
                                    profileID: appState.profile?.id ?? UUID().uuidString.lowercased(),
-                                   teamID: teamID)
+                                   teamID: teamID, version: version)
         guard rendersMissingPreview else {
             preview = await BoardPreviewRenderer.shared.cachedImage(
                 for: renders.key(for: board, kind: .preview))

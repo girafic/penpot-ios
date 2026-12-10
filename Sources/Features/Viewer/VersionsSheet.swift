@@ -2,14 +2,19 @@ import SwiftUI
 
 /// A file's version history, mirroring the web workspace's History tab: named user
 /// versions render individually (author avatar, label, lock badge), system autosaves are
-/// bundled per calendar day; save / rename / pin / restore / delete. Degrades to an
-/// "unsupported" state on servers older than Penpot 2.4.
+/// bundled per calendar day; save / rename / pin / restore / delete. A tap previews a
+/// version (``VersionPreviewView``, Penpot ≥ 2.16). Degrades to an "unsupported" state on
+/// servers older than Penpot 2.4.
 struct VersionsSheet: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     let fileID: String
     let teamID: String?
+    /// The file's revision the file screen shows, and its boards changed live since: what
+    /// a version is compared with.
+    var revision: Int? = nil
+    var liveRevision: (String) -> Int? = { _ in nil }
     /// Called after a successful restore so the caller reloads the file.
     var onRestored: () -> Void = {}
 
@@ -25,6 +30,7 @@ struct VersionsSheet: View {
     @State private var renameText = ""
     @State private var retryRestoreTarget: FileSnapshot?
     @State private var actionError: String?
+    @State private var previewTarget: FileSnapshot?
 
     private enum Phase {
         case loading
@@ -75,6 +81,12 @@ struct VersionsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { await load() }
+        .fullScreenCover(item: $previewTarget) { snapshot in
+            VersionPreviewView(fileID: fileID, teamID: teamID, snapshot: snapshot,
+                               title: previewTitle(snapshot), revision: revision,
+                               liveRevision: liveRevision, canRestore: canEdit,
+                               onRestore: { Task { await restore(snapshot) } })
+        }
     }
 
     @ViewBuilder
@@ -142,6 +154,13 @@ struct VersionsSheet: View {
         return PenpotDate.relative(from: snapshot.createdAt, locale: locale)
     }
 
+    /// What Penpot's preview banner calls a version: its name, or "Autosaved" and the date.
+    private func previewTitle(_ snapshot: FileSnapshot) -> Text {
+        if snapshot.isUserVersion { return Text(verbatim: displayName(snapshot)) }
+        let date = snapshot.sortKey.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
+        return Text("Autosaved \(date)")
+    }
+
     private func isLockedByOther(_ snapshot: FileSnapshot) -> Bool {
         guard let lockedBy = snapshot.lockedBy else { return false }
         return lockedBy != appState.profile?.id
@@ -149,7 +168,7 @@ struct VersionsSheet: View {
 
     private func versionRow(_ snapshot: FileSnapshot) -> some View {
         let author = membersByID[snapshot.profileId ?? ""]
-        return PenpotCardRow(showsChevron: false) {
+        return PenpotCardRow {
             HStack(spacing: 12) {
                 PenpotAvatar(photoID: author?.photoId, baseURL: appState.client?.baseURL,
                              initials: author?.displayName, size: 28)
@@ -169,7 +188,13 @@ struct VersionsSheet: View {
                     .accessibilityLabel("Locked version")
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { previewTarget = snapshot }
+        .accessibilityAddTraits(.isButton)
         .contextMenu {
+            Button { previewTarget = snapshot } label: {
+                AppIcon.shown.label("Preview version")
+            }
             if canEdit {
                 Button { pendingConfirmation = .restore(snapshot) } label: {
                     AppIcon.restore.label("Restore")
@@ -227,7 +252,12 @@ struct VersionsSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
+            .onTapGesture { previewTarget = snapshot }
+            .accessibilityAddTraits(.isButton)
             .contextMenu {
+                Button { previewTarget = snapshot } label: {
+                    AppIcon.shown.label("Preview version")
+                }
                 if canEdit {
                     Button { pendingConfirmation = .restore(snapshot) } label: {
                         AppIcon.restore.label("Restore")

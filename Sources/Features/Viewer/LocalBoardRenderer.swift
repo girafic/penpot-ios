@@ -217,14 +217,21 @@ final class LocalBoardRenderer {
     /// The parsed page, fetched once for all its boards.
     private func page(_ pageID: String, using renders: BoardRenders, revision: Int) async throws -> PenpotSVG.Page {
         let shareID = renders.client.shared?.shareID
-        let key = "\(renders.client.baseURL.absoluteString)|\(renders.fileID)|\(pageID)|\(revision)|\(shareID ?? "")"
+        let version = renders.version
+        let key = "\(renders.client.baseURL.absoluteString)|\(renders.cacheFileID)|\(pageID)|\(revision)|\(shareID ?? "")"
         if let task = pages[key] {
             pageOrder.removeAll { $0 == key }
             pageOrder.append(key)
             return try await task.value
         }
         let task = Task<PenpotSVG.Page, Error> {
-            let json = try await renders.client.pageJSON(fileID: renders.fileID, pageID: pageID, revision: revision)
+            let json: Data
+            if let version {
+                guard let page = version.pageJSON[pageID] else { throw PenpotError.server(status: 404, body: nil) }
+                json = page
+            } else {
+                json = try await renders.client.pageJSON(fileID: renders.fileID, pageID: pageID, revision: revision)
+            }
             let server = renders.client.baseURL
             let page = try await Task.detached(priority: .userInitiated) {
                 try PenpotSVG.Page(pageJSON: json, server: server)

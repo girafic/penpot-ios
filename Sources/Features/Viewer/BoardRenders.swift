@@ -17,16 +17,24 @@ struct BoardRenders: Sendable {
     var boardRevisions: [String: Int] = [:]
     /// The revision the page last changed at live: its islands are drawn at that one.
     var pageRevision: Int? = nil
+    /// A version of the file (``FileVersion``): its boards are drawn from its pages, cached
+    /// apart from the file's own, never by the exporter (which draws the file as it is).
+    var version: FileVersion? = nil
+
+    /// The name the renders are cached under: a version's apart from the file's.
+    var cacheFileID: String { version.map { "\(fileID)@\($0.id)" } ?? fileID }
 
     /// The revision a board, an island or a board's prototype layer is drawn at.
     func revision(for id: String) -> Int {
+        // A version never changes.
+        if version != nil { return 0 }
         if id.hasPrefix(PenpotSVG.islandPrefix) { return pageRevision ?? revision ?? 0 }
         let boardID = PenpotSVG.Page.layer(id)?.board ?? id
         return boardRevisions[boardID] ?? revision ?? 0
     }
 
     func key(for board: Board, kind: BoardPreviewRenderer.Kind) -> BoardPreviewRenderer.Key {
-        .init(server: client.baseURL.absoluteString, fileID: fileID, boardID: board.id,
+        .init(server: client.baseURL.absoluteString, fileID: cacheFileID, boardID: board.id,
               revision: revision(for: board.id), kind: kind)
     }
 
@@ -52,7 +60,8 @@ struct BoardRenders: Sendable {
             return image
         }
         // The exporter needs a session: a share link's boards are drawn on the device only.
-        guard client.shared == nil else { return nil }
+        // It draws the file as it is, never a version.
+        guard client.shared == nil, version == nil else { return nil }
         let (client, fileID, profileID) = (client, fileID, profileID)
         let scale = BoardPreviewRenderer.scale(width: board.selrect.width, height: board.selrect.height)
         return await renderer.image(for: key) {
@@ -69,7 +78,7 @@ struct BoardRenders: Sendable {
             return document
         }
         // A caller that went away doesn't want the exporter's version either.
-        guard exporterFallback, client.shared == nil, !Task.isCancelled else { return nil }
+        guard exporterFallback, client.shared == nil, version == nil, !Task.isCancelled else { return nil }
         let (client, fileID, profileID) = (client, fileID, profileID)
         let data = await BoardPreviewRenderer.shared.pdf(for: key(for: board, kind: .vector)) {
             try await client.exportBoard(fileID: fileID, pageID: board.pageID, boardID: board.id,
