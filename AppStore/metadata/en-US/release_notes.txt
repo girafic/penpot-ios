@@ -1,6 +1,7 @@
-Take your files with you: make them available offline.
+Small improvements from your feedback.
 
-• Available Offline: touch and hold a file and choose Make Available Offline, or use the switch in its File info. The app saves the file and draws everything it shows. Its boards, the page canvas, Inspect, the prototype, the search and the assets then open without a connection.
-• Saved files catch up on their own whenever you are online. Dashboard › Offline lists them with their size, and without a connection the dashboard shows them right away.
-• Comments, versions and sharing still need a connection.
-• Version history: renaming, pinning and deleting versions work again with Penpot 2.20, now on design.penpot.app.
+• Prototypes: the flows of a page have their own menu at the bottom right of the player, showing the flow that is playing.
+• Prototypes: boards hidden in Penpot's view mode stay hidden, as in Penpot. Links to them lead to the first board shown.
+• Password fields have an eye that shows what you typed.
+• A wrong password is now reported in plain words.
+• Long page names no longer run under the buttons at the top.
