@@ -112,6 +112,19 @@ struct PrototypeModel {
             }
     }
 
+    /// ``hotspots(onBoard:scroll:)`` split into the shapes that scroll with the board and
+    /// those fixed when it scrolls (unscrolled): what "Show interactions" keeps on screen.
+    func hotspotLayers(onBoard boardID: String) -> (scrolling: [CGRect], fixed: [CGRect]) {
+        guard let board = board(boardID) else { return ([], []) }
+        let fixed = fixedSubtree(onBoard: boardID)
+        var layers: (scrolling: [CGRect], fixed: [CGRect]) = ([], [])
+        for id in [boardID] + subtree(of: boardID) where !Self.tapInteractions(of: objects[id]).isEmpty {
+            guard let rect = rect(of: id, in: board) else { continue }
+            if fixed.contains(id) { layers.fixed.append(rect) } else { layers.scrolling.append(rect) }
+        }
+        return layers
+    }
+
     /// The `after-delay` interactions of the board and its shapes.
     func delayedInteractions(onBoard boardID: String) -> [(shapeID: String, interaction: ShapeInteraction)] {
         ([boardID] + subtree(of: boardID)).flatMap { id in
@@ -516,6 +529,14 @@ struct PrototypeTransition: Equatable {
             && lhs.controlPoints.0 == rhs.controlPoints.0 && lhs.controlPoints.1 == rhs.controlPoints.1
             && lhs.offsetEffect == rhs.offsetEffect
     }
+}
+
+/// Penpot's "Interactions" menu (`interactions-menu*`, `valid-interaction-modes`): where a
+/// tap does something shows never, always, or briefly after a tap (the default).
+enum PrototypeInteractionsMode: String, Hashable, CaseIterable {
+    case hide
+    case show
+    case showOnClick = "show-on-click"
 }
 
 /// How a board fits the screen, as Penpot's viewer zoom menu offers it.

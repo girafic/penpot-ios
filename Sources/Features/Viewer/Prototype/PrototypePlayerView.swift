@@ -218,6 +218,7 @@ struct PrototypePlayerView: View {
                                    onRenderFailed: { renderFailed = true },
                                    isFullScreen: isFullScreen,
                                    showsNavigation: settings.prototypeNavigation,
+                                   interactionsMode: settings.prototypeInteractions,
                                    presentsOnExternalDisplay: settings.prototypeOnExternalDisplay,
                                    onExitFullScreen: { withAnimation { isFullScreen = false } },
                                    onShowBoards: { withAnimation { showsBoards.toggle() } },
@@ -421,6 +422,13 @@ struct PrototypePlayerView: View {
                 (value: .fill, label: Text("Fill - Scale to fill")),
                 (value: .actual, label: Text(1.0, format: .percent)),
             ])
+            Section("Interactions") {
+                PenpotMenuChoices(selection: Bindable(settings).prototypeInteractions, options: [
+                    (value: PrototypeInteractionsMode.hide, label: Text("Don't show interactions")),
+                    (value: PrototypeInteractionsMode.show, label: Text("Show interactions")),
+                    (value: PrototypeInteractionsMode.showOnClick, label: Text("Show interactions on click")),
+                ])
+            }
             Divider()
             Button { enterFullScreen(safeArea: false) } label: { Text("Full screen") }
             Button { enterFullScreen(safeArea: true) } label: { Text("Full screen within safe area") }
@@ -493,6 +501,7 @@ struct PrototypeStage: UIViewRepresentable {
     let onRenderFailed: () -> Void
     let isFullScreen: Bool
     let showsNavigation: Bool
+    let interactionsMode: PrototypeInteractionsMode
     let presentsOnExternalDisplay: Bool
     let onExitFullScreen: () -> Void
     let onShowBoards: () -> Void
@@ -530,6 +539,7 @@ struct PrototypeStage: UIViewRepresentable {
         view.onExitFullScreen = onExitFullScreen
         view.isFullScreen = isFullScreen
         view.showsNavigation = showsNavigation
+        view.interactionsMode = interactionsMode
         view.isRightToLeft = context.environment.layoutDirection == .rightToLeft
         view.zoom = zoom
         view.onShowBoards = onShowBoards

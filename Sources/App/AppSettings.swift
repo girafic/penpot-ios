@@ -67,6 +67,11 @@ final class AppSettings {
         didSet { defaults.set(prototypeNavigation, forKey: Keys.prototypeNavigation) }
     }
 
+    /// Where the prototype player shows what a tap does (Penpot's "Interactions" menu).
+    var prototypeInteractions: PrototypeInteractionsMode {
+        didSet { defaults.set(prototypeInteractions.rawValue, forKey: Keys.prototypeInteractions) }
+    }
+
     /// Whether a playing prototype shows on a connected display (``ExternalDisplay``),
     /// rather than the display mirroring the phone. On by default.
     var prototypeOnExternalDisplay: Bool {
@@ -90,6 +95,7 @@ final class AppSettings {
         static let showResolvedComments = "settings.showResolvedComments"
         static let prototypeNavigation = "settings.prototypeNavigation"
         static let prototypeOnExternalDisplay = "settings.prototypeOnExternalDisplay"
+        static let prototypeInteractions = "settings.prototypeInteractions"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -103,6 +109,8 @@ final class AppSettings {
         showResolvedComments = defaults.bool(forKey: Keys.showResolvedComments)
         prototypeNavigation = defaults.object(forKey: Keys.prototypeNavigation) as? Bool ?? true
         prototypeOnExternalDisplay = defaults.object(forKey: Keys.prototypeOnExternalDisplay) as? Bool ?? true
+        prototypeInteractions = PrototypeInteractionsMode(
+            rawValue: defaults.string(forKey: Keys.prototypeInteractions) ?? "") ?? .showOnClick
         // didSet doesn't fire during init — install the chosen language bundle explicitly.
         Bundle.setAppLanguage(appLanguage)
     }

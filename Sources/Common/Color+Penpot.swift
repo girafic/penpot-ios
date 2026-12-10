@@ -47,6 +47,13 @@ extension UIColor {
             ? UIColor(red: 0x8F / 255, green: 0x9D / 255, blue: 0xA3 / 255, alpha: 1)
             : UIColor(red: 0x49 / 255, green: 0x5E / 255, blue: 0x74 / 255, alpha: 1)
     }
+
+    /// `--color-accent-tertiary`: purple `#8C33EB` on light, mint `#00D1B8` on dark.
+    static let penpotAccentTertiary = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x00 / 255, green: 0xD1 / 255, blue: 0xB8 / 255, alpha: 1)
+            : UIColor(red: 0x8C / 255, green: 0x33 / 255, blue: 0xEB / 255, alpha: 1)
+    }
 }
 
 extension Color {
@@ -107,11 +114,7 @@ extension Color {
 
     /// `--color-accent-tertiary`: the track of a switch that is on — purple `#8C33EB` on
     /// light, mint `#00D1B8` on dark.
-    static let penpotAccentTertiary = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0x00 / 255, green: 0xD1 / 255, blue: 0xB8 / 255, alpha: 1)
-            : UIColor(red: 0x8C / 255, green: 0x33 / 255, blue: 0xEB / 255, alpha: 1)
-    })
+    static let penpotAccentTertiary = Color(uiColor: .penpotAccentTertiary)
 
     /// `--color-foreground-secondary`: the track of a switch that is off.
     static let penpotForegroundSecondary = Color(uiColor: .penpotForegroundSecondary)

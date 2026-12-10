@@ -58,6 +58,12 @@ final class PrototypeStageView: UIView {
         didSet { if showsNavigation != oldValue { updateNavigation() } }
     }
 
+    /// Penpot's "Interactions" menu: where a tap does something shows never, always, or
+    /// briefly when a tap hits nothing (the default, Penpot's "show on click").
+    var interactionsMode: PrototypeInteractionsMode = .showOnClick {
+        didSet { if interactionsMode != oldValue { refreshMarks() } }
+    }
+
     /// Right to left, the previous board's button is on the right and points there.
     var isRightToLeft = false {
         didSet {
@@ -539,7 +545,7 @@ final class PrototypeStageView: UIView {
                 let local = CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
                 if let hit = model.tap(at: local, onBoard: overlay.id) {
                     run(hit, from: overlay, in: viewport)
-                } else {
+                } else if interactionsMode == .showOnClick {
                     viewport.flash(model.hotspots(onBoard: overlay.id).map { $0.offsetBy(dx: frame.minX, dy: frame.minY) })
                 }
                 return
@@ -553,7 +559,7 @@ final class PrototypeStageView: UIView {
         let scroll = viewport.scrollOffset
         if let hit = model.tap(at: point, onBoard: viewport.boardID, scroll: scroll) {
             run(hit, from: nil, in: viewport)
-        } else {
+        } else if interactionsMode == .showOnClick {
             viewport.flash(model.hotspots(onBoard: viewport.boardID, scroll: scroll))
         }
     }
@@ -655,6 +661,7 @@ final class PrototypeStageView: UIView {
     private func appeared(_ boardID: String, overlay: BoardViewport.Overlay?, in viewport: BoardViewport,
                           generation: Int) {
         guard let model else { return }
+        refreshMarks(in: viewport)
         let key = overlay.map { "\(viewport.boardID)/\($0.id)" } ?? viewport.boardID
         for (shapeID, interaction) in model.delayedInteractions(onBoard: boardID) {
             let delay = max(0, interaction.delay ?? 0)
@@ -685,6 +692,23 @@ final class PrototypeStageView: UIView {
     private func cancelAllDelays() {
         delayed.values.flatMap { $0 }.forEach { $0.cancel() }
         delayed = [:]
+    }
+
+    /// "Show interactions": every board's and open overlay's hotspots stay marked, as in
+    /// Penpot's viewer (`interaction` in `viewer/shapes.cljs`). Marks of shapes fixed when
+    /// scrolling stay on screen with them; an overlay's move with the overlay.
+    private func refreshMarks(in viewport: BoardViewport? = nil) {
+        let viewports = viewport.map { [$0] } ?? subviews.compactMap { $0 as? BoardViewport }
+        for viewport in viewports {
+            guard interactionsMode == .show, let model else {
+                viewport.clearMarks()
+                continue
+            }
+            let board = model.hotspotLayers(onBoard: viewport.boardID)
+            var overlays: [String: [CGRect]] = [:]
+            for overlay in viewport.overlays { overlays[overlay.id] = model.hotspots(onBoard: overlay.id) }
+            viewport.mark(scrolling: board.scrolling, fixed: board.fixed, overlays: overlays)
+        }
     }
 
     private static func layer(_ board: Board, _ prefix: String) -> Board {
@@ -762,6 +786,7 @@ final class PrototypeStageView: UIView {
         viewport.dismiss(id, transition: transition) { [weak self] in
             self?.busy = false
         }
+        refreshMarks(in: viewport)
     }
 
     // MARK: Comments
@@ -1065,6 +1090,10 @@ final class BoardViewport: UIScrollView, UIScrollViewDelegate {
     private let fixed: PrototypeLayerView?
     private let overlayLayer = UIView()
     private let hints = UIView()
+    /// "Show interactions": the board's hotspots, and those of shapes fixed when scrolling,
+    /// which move with the fixed layer.
+    private let marks = UIView()
+    private let fixedMarks = UIView()
     private(set) var overlays: [Overlay] = []
     private var dims: [String: UIView] = [:]
     private weak var stage: PrototypeStageView?
@@ -1087,11 +1116,13 @@ final class BoardViewport: UIScrollView, UIScrollViewDelegate {
         showsHorizontalScrollIndicator = false
         backgroundColor = .clear
         content.frame = CGRect(origin: .zero, size: boardSize)
-        for view in [base, fixed, overlayLayer, hints].compactMap({ $0 }) as [UIView] {
+        for view in [base, fixed, marks, fixedMarks, overlayLayer, hints].compactMap({ $0 }) as [UIView] {
             content.addSubview(view)
         }
-        overlayLayer.frame = content.bounds
-        overlayLayer.isUserInteractionEnabled = false
+        for view in [marks, fixedMarks, overlayLayer] {
+            view.frame = content.bounds
+            view.isUserInteractionEnabled = false
+        }
         hints.frame = content.bounds
         hints.isUserInteractionEnabled = false
         addSubview(content)
@@ -1109,6 +1140,7 @@ final class BoardViewport: UIScrollView, UIScrollViewDelegate {
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         centerContent()
         pinFixedContent()
+        updateMarkBorders()
         stage?.viewportDidMove(self)
     }
 
@@ -1190,6 +1222,7 @@ final class BoardViewport: UIScrollView, UIScrollViewDelegate {
     private func pinFixedContent() {
         let offset = scrollOffset
         fixed?.frame.origin = offset
+        fixedMarks.frame.origin = offset
         for overlay in overlays where overlay.isFixed {
             overlay.view.frame.origin = CGPoint(x: overlay.frame.minX + offset.x, y: overlay.frame.minY + offset.y)
         }
@@ -1282,18 +1315,54 @@ final class BoardViewport: UIScrollView, UIScrollViewDelegate {
         hints.subviews.forEach { $0.removeFromSuperview() }
         guard !rects.isEmpty else { return }
         content.bringSubviewToFront(hints)
-        for rect in rects {
-            let hint = UIView(frame: rect.insetBy(dx: -1, dy: -1))
-            hint.backgroundColor = UIColor.penpotAccent.withAlphaComponent(0.25)
-            hint.layer.borderColor = UIColor.penpotAccent.cgColor
-            hint.layer.borderWidth = 1 / max(zoomScale, 0.01)
-            hint.layer.cornerRadius = 2
-            hints.addSubview(hint)
-        }
+        for rect in rects { hints.addSubview(markView(rect)) }
         hints.alpha = 0
         UIView.animate(withDuration: 0.15) { self.hints.alpha = 1 } completion: { _ in
             UIView.animate(withDuration: 0.35, delay: 0.6) { self.hints.alpha = 0 }
         }
+    }
+
+    /// Keeps the hotspots marked: the board's (`scrolling`, `fixed` ones unscrolled) and each
+    /// open overlay's, in its own coordinates.
+    func mark(scrolling: [CGRect], fixed: [CGRect], overlays: [String: [CGRect]]) {
+        clearMarks()
+        for rect in scrolling { marks.addSubview(markView(rect)) }
+        for rect in fixed { fixedMarks.addSubview(markView(rect)) }
+        for overlay in self.overlays {
+            for rect in overlays[overlay.id] ?? [] {
+                let view = markView(rect)
+                view.tag = Self.markTag
+                overlay.view.addSubview(view)
+            }
+        }
+    }
+
+    func clearMarks() {
+        marks.subviews.forEach { $0.removeFromSuperview() }
+        fixedMarks.subviews.forEach { $0.removeFromSuperview() }
+        for overlay in overlays {
+            overlay.view.subviews.filter { $0.tag == Self.markTag }.forEach { $0.removeFromSuperview() }
+        }
+    }
+
+    private static let markTag = 0x6D61726B
+
+    /// Penpot's hotspot (`interaction` in `viewer/shapes.cljs`): the shape's box grown by 1,
+    /// `--color-accent-tertiary` at 20 % with a 1 px line of it, whatever the zoom.
+    private func markView(_ rect: CGRect) -> UIView {
+        let view = UIView(frame: rect.insetBy(dx: -1, dy: -1))
+        view.backgroundColor = UIColor.penpotAccentTertiary.withAlphaComponent(0.2)
+        view.layer.borderColor = UIColor.penpotAccentTertiary.cgColor
+        view.layer.borderWidth = 1 / max(zoomScale, 0.01)
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    private func updateMarkBorders() {
+        let width = 1 / max(zoomScale, 0.01)
+        let views = marks.subviews + fixedMarks.subviews
+            + overlays.flatMap { $0.view.subviews.filter { $0.tag == Self.markTag } }
+        for view in views { view.layer.borderWidth = width }
     }
 }
 

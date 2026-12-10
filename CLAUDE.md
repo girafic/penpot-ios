@@ -576,6 +576,12 @@ with equal evidence:
     on a board wider than the screen, which the swipe scrolls instead. Loading never
     shows over the middle of the design: a small pencil sits in the bottom trailing
     corner, in line with the counter.
+  - Penpot's "Interactions" menu (`interactions-menu*`), in ⋮: "Don't show interactions",
+    "Show interactions" (every hotspot of the board and its open overlays stays marked,
+    `interaction` in `viewer/shapes.cljs`: the box grown by 1, `--color-accent-tertiary`
+    at 20 % with a 1 px line; fixed shapes' marks move with the fixed layer) and "Show
+    interactions on click" (the default: a tap that hits nothing flashes them),
+    `AppSettings.prototypeInteractions`.
   - boards hidden in the view mode ("Show in view mode" off, `hide-in-viewer`; Penpot sets
     it on a board put into another board and keeps it when it's taken out) are never shown,
     as in Penpot (`data/viewer.cljs`): playing starts at the board played from or the
