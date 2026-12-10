@@ -44,17 +44,12 @@ struct PasswordSettingsView: View {
         // directly instead of inside a card (see PenpotCard).
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SecureField("", text: $oldPassword)
-                    .textContentType(.password)
-                    .penpotField(label: "Current password")
+                PenpotPasswordField(label: "Current password", text: $oldPassword)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SecureField("", text: $newPassword)
-                        .textContentType(.newPassword)
-                        .penpotField(label: "New password")
-                    SecureField("", text: $confirmPassword)
-                        .textContentType(.newPassword)
-                        .penpotField(label: "Confirm new password")
+                    PenpotPasswordField(label: "New password", text: $newPassword, contentType: .newPassword)
+                    PenpotPasswordField(label: "Confirm new password", text: $confirmPassword,
+                                        contentType: .newPassword)
 
                     Group {
                         if let validationError {

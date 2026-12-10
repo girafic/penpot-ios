@@ -70,6 +70,8 @@ ICONS=(
   "swatches:swatches"       # a file's colors (Assets)
   "text-palette:text-palette"   # a file's typographies (Assets)
   "tokens:tokens"           # a file's design tokens (Assets)
+  "shown:shown"             # show the typed password (Penpot's form input)
+  "hide:hide"               # … and hide it again
   # The Inspect mode's layer list: Penpot's shape icons (`util/shape_icon.cljs`).
   "flex-horizontal:flex-horizontal"
   "flex-vertical:flex-vertical"

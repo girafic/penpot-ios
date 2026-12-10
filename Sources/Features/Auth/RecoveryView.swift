@@ -113,16 +113,12 @@ struct RecoveryView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .penpotField(label: "Recovery link")
-            SecureField("", text: $newPassword)
-                .textContentType(.newPassword)
-                .penpotField(label: "New password",
-                             error: newPassword.isEmpty || newPassword.count >= 8
-                             ? nil : Text("At least 8 characters."))
-            SecureField("", text: $repeatPassword)
-                .textContentType(.newPassword)
-                .penpotField(label: "Repeat password",
-                             error: repeatPassword.isEmpty || repeatPassword == newPassword
-                             ? nil : Text("Passwords don't match."))
+            PenpotPasswordField(label: "New password", text: $newPassword, contentType: .newPassword,
+                                error: newPassword.isEmpty || newPassword.count >= 8
+                                ? nil : Text("At least 8 characters."))
+            PenpotPasswordField(label: "Repeat password", text: $repeatPassword, contentType: .newPassword,
+                                error: repeatPassword.isEmpty || repeatPassword == newPassword
+                                ? nil : Text("Passwords don't match."))
         }
         PenpotPrimaryButton(title: "Change password", isBusy: isSubmitting) {
             Task { await changePassword() }

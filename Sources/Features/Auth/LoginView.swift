@@ -110,10 +110,7 @@ struct LoginView: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .penpotField(label: "Email")
-                        SecureField("", text: $password)
-                            .textContentType(.password)
-                            .onSubmit { submit() }
-                            .penpotField(label: "Password")
+                        PenpotPasswordField(label: "Password", text: $password, onSubmit: submit)
                     }
 
                     // A login failure is rarely field-specific (bad credentials, unreachable

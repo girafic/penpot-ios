@@ -8,6 +8,9 @@ import SwiftUI
 private struct PenpotFieldModifier: ViewModifier {
     let label: LocalizedStringKey?
     let error: Text?
+    /// A button inside the box at its trailing end (a password field's eye), outside the
+    /// field's focus and accessibility label.
+    var accessory: AnyView?
 
     @FocusState private var isFocused: Bool
 
@@ -50,33 +53,35 @@ private struct PenpotFieldModifier: ViewModifier {
     /// label instead — but only then. Forcing an accessibility label on an unlabeled
     /// field would strip the placeholder-derived one from e.g. the comment composer.
     @ViewBuilder
-    private func box(_ content: Content) -> some View {
+    private func field(_ content: Content) -> some View {
         if let label {
-            styled(content).accessibilityLabel(Text(label))
+            content.focused($isFocused).accessibilityLabel(Text(label))
         } else {
-            styled(content)
+            content.focused($isFocused)
         }
     }
 
-    private func styled(_ content: Content) -> some View {
-        content
-            .focused($isFocused)
-            .font(.workSans(.body))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
-            .frame(minHeight: 44)
-            .background {
-                // The fill stays put while focused: `--input-background-color-focus` is
-                // the same `--color-background-tertiary` as at rest, so on the web only
-                // the border reacts. Swapping the fill too would double the signal.
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.penpotSurface)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(border, lineWidth: borderWidth)
-                    }
-            }
-            .animation(.easeOut(duration: 0.15), value: isFocused)
+    private func box(_ content: Content) -> some View {
+        HStack(spacing: 8) {
+            field(content)
+            if let accessory { accessory }
+        }
+        .font(.workSans(.body))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .frame(minHeight: 44)
+        .background {
+            // The fill stays put while focused: `--input-background-color-focus` is
+            // the same `--color-background-tertiary` as at rest, so on the web only
+            // the border reacts. Swapping the fill too would double the signal.
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.penpotSurface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(border, lineWidth: borderWidth)
+                }
+        }
+        .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 }
 
@@ -93,6 +98,12 @@ extension View {
     ///     without `String(localized:)`.
     func penpotField(label: LocalizedStringKey? = nil, error: Text? = nil) -> some View {
         modifier(PenpotFieldModifier(label: label, error: error))
+    }
+
+    /// ``penpotField(label:error:)`` with a button inside the box at its trailing end.
+    func penpotField<Accessory: View>(label: LocalizedStringKey? = nil, error: Text? = nil,
+                                      @ViewBuilder accessory: () -> Accessory) -> some View {
+        modifier(PenpotFieldModifier(label: label, error: error, accessory: AnyView(accessory())))
     }
 
     /// Penpot's page color: flat white, near-black on dark — the inverse of iOS's gray

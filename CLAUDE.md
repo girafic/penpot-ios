@@ -147,6 +147,7 @@ Every screen is built from `Sources/Common`; there is no `List` or `Form` left i
 | --- | --- |
 | `PenpotCard` / `PenpotCardRow` / `PenpotCardDivider` | grouped rows — the `List` replacement |
 | `.penpotField(label:error:)` | every text input |
+| `PenpotPasswordField` | every password input: Penpot's eye shows and hides what was typed |
 | `.buttonStyle(.penpot(.primary/.secondary/.ghost/.link/.destructive))` | every button |
 | `PenpotMenuPicker` | a dropdown in a card row's trailing slot |
 | `PenpotSegmentedPicker` | tab switchers |

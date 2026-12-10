@@ -97,9 +97,8 @@ struct RegisterView: View {
                 // The one genuinely field-specific error worth pinning to a box.
                 .penpotField(label: "Email",
                              error: emailExists ? Text("An account with this email already exists.") : nil)
-            SecureField("", text: $password)
-                .textContentType(.newPassword)
-                .penpotField(label: "Password", error: passwordError)
+            PenpotPasswordField(label: "Password", text: $password, contentType: .newPassword,
+                                error: passwordError)
         }
 
         if config.requiresTermsCheckbox {
