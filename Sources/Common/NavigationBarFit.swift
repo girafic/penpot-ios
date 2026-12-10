@@ -14,15 +14,22 @@ enum NavigationBarFit {
         case none
         /// The back button: Penpot's arrow, no text.
         case back
+        /// An icon button, such as ``DoneButton``'s X.
+        case icon
         /// A text button, such as "Done".
         case text(String)
     }
 
     static func titleFits(_ title: String, chevron: Bool = false, leading: Leading,
                           trailingIcons: Int, width: CGFloat) -> Bool {
-        let room = width - 2 * 16 - leadingWidth(leading) - trailingWidth(trailingIcons)
+        titleWidth(title, chevron: chevron) <= titleRoom(leading: leading, trailingIcons: trailingIcons, width: width)
+    }
+
+    /// The width the title has between the buttons. A title wider than that still runs under
+    /// them even once the icons are in the ⋮ menu, so ``PageSwitcher`` ends it in an ellipsis.
+    static func titleRoom(leading: Leading, trailingIcons: Int, width: CGFloat) -> CGFloat {
+        width - 2 * 16 - leadingWidth(leading) - trailingWidth(trailingIcons)
             - (leadingWidth(leading) > 0 ? 8 : 0) - (trailingIcons > 0 ? 8 : 0)
-        return titleWidth(title, chevron: chevron) <= room
     }
 
     /// The title in the bar's Work Sans, as large as Dynamic Type makes ``PageSwitcher``'s,
@@ -37,7 +44,7 @@ enum NavigationBarFit {
     private static func leadingWidth(_ leading: Leading) -> CGFloat {
         switch leading {
         case .none: 0
-        case .back: 44
+        case .back, .icon: 44
         case .text(let label):
             ceil((label as NSString).size(withAttributes: [.font: WorkSans.uiFont(for: .regular, size: 17)]).width) + 28
         }

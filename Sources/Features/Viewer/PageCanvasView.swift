@@ -168,7 +168,11 @@ struct PageCanvasView: View {
                     DoneButton(compact: compactBar) { dismiss() }
                 }
                 ToolbarItem(placement: .principal) {
-                    PageSwitcher(pages: canvasPages, selection: $pageID, fallbackTitle: page.name)
+                    PageSwitcher(pages: canvasPages, selection: $pageID, fallbackTitle: page.name,
+                                 maxWidth: compactBar ? barWidth.map {
+                                     // The X, ⋮, and the way out of placing a comment.
+                                     NavigationBarFit.titleRoom(leading: .icon, trailingIcons: addMode ? 2 : 1, width: $0)
+                                 } : nil)
                 }
                 // Three buttons leave the page's name room; the rest is in the menu. Where
                 // even that is too long, all of it is, except the way out of placing a

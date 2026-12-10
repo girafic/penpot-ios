@@ -465,7 +465,15 @@ struct PrototypePlayerView: View {
     }
 
     private var pageSwitcher: some View {
-        PageSwitcher(pages: pages, selection: $selectedPageID, fallbackTitle: title)
+        PageSwitcher(pages: pages, selection: $selectedPageID, fallbackTitle: title, maxWidth: titleRoom)
+    }
+
+    /// The room the page's name has once the bar is compact: the X, and ⋮ (comments' button
+    /// too while placing comments).
+    private var titleRoom: CGFloat? {
+        guard compactBar, let barWidth else { return nil }
+        return NavigationBarFit.titleRoom(leading: .icon, trailingIcons: !isShareLink && isCommenting ? 2 : 1,
+                                          width: barWidth)
     }
 }
 
