@@ -184,4 +184,21 @@ final class PenpotAuthTests: XCTestCase {
         XCTAssertTrue(PenpotError.server(status: 429, body: #"{"type": "rate-limit"}"#)
                         .errorDescription?.contains("429") ?? false)
     }
+
+    // A failed login reads as Penpot's login form says it, never "Request failed (400):
+    // wrong-credentials"; in German too, from Penpot's own translation.
+    func testLoginErrorsUsePenpotsWording() {
+        Bundle.setAppLanguage("en")
+        defer { Bundle.setAppLanguage(nil) }
+        func message(_ type: String, _ code: String) -> String? {
+            PenpotError.server(status: 400, body: #"{"type": "\#(type)", "code": "\#(code)", "hint": "x"}"#)
+                .errorDescription
+        }
+        XCTAssertEqual(message("validation", "wrong-credentials"), "Email or password is incorrect.")
+        XCTAssertEqual(message("validation", "account-without-password"), "Email or password is incorrect.")
+        XCTAssertEqual(message("restriction", "profile-blocked"), "The profile is blocked")
+        XCTAssertEqual(message("restriction", "admin-only-profile"), "The profile is blocked")
+        Bundle.setAppLanguage("de")
+        XCTAssertEqual(message("validation", "wrong-credentials"), "Die E-Mail-Adresse oder das Passwort ist falsch.")
+    }
 }

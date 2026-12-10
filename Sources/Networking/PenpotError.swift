@@ -33,6 +33,7 @@ enum PenpotError: LocalizedError {
             if let message = Self.weakPasswordMessage(from: body) { return message }
             if let message = Self.adminConsoleMessage(from: body) { return message }
             if let message = Self.accountLockedMessage(status: status, body: body) { return message }
+            if let message = Self.loginMessage(from: body) { return message }
             if let summary = Self.serverErrorSummary(from: body) {
                 return String(format: .appLocalized("Request failed (%lld): %@"), status, summary)
             }
@@ -108,6 +109,21 @@ enum PenpotError: LocalizedError {
         return String.localizedStringWithFormat(
             .appLocalized("Too many failed attempts. Your account has been locked for %lld minutes. Please try again later."),
             minutes)
+    }
+
+    /// The codes Penpot's login form words itself (`ui/auth/login.cljs`), in its words: a
+    /// wrong password, and an account that has none (it signs in with Google, GitHub, …),
+    /// are wrong credentials; a blocked profile, or an admin-only one, is blocked.
+    private static func loginMessage(from body: String?) -> String? {
+        guard let body, let code = jsonBody(body)?["code"] as? String else { return nil }
+        switch code {
+        case "wrong-credentials", "account-without-password":
+            return .appLocalized("Email or password is incorrect.")
+        case "profile-blocked", "admin-only-profile":
+            return .appLocalized("The profile is blocked")
+        default:
+            return nil
+        }
     }
 
     private static func jsonBody(_ body: String) -> [String: Any]? {

@@ -520,6 +520,11 @@ with equal evidence:
   retries once without it on that 400 (`PenpotClient+Import.swift`).
 - 2.19 locks an account after repeated failed logins: a 429 with `code: account-locked`
   and the remaining seconds in `ttl`. `PenpotError` turns it into minutes.
+- A failed login is a 400 with a `code` Penpot's login form words itself
+  (`ui/auth/login.cljs`): `wrong-credentials` and `account-without-password` (an account
+  that signs in with Google, GitHub, …) as "Email or password is incorrect.",
+  `profile-blocked` and `admin-only-profile` as "The profile is blocked", in Penpot's own
+  translations (`PenpotError.loginMessage`). Without that the raw code showed.
 
 ## Canvas WebView traps
 
