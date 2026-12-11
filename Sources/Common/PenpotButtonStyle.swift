@@ -38,16 +38,21 @@ enum PenpotButtonSize {
 /// Filled roles uppercase their label the way Penpot does — but only at the display
 /// layer (`.textCase`), never in the string catalog, since casing rules differ per
 /// language. Ghost/secondary labels stay as written: they are often whole sentences,
-/// which read as shouting in caps at phone width.
+/// which read as shouting in caps at phone width. Beside a primary button
+/// (`besidePrimary`) a secondary one takes the primary's label, as every variant of
+/// Penpot's `button*` shares one typography (`headline-small`): a smaller label there
+/// looked like an afterthought.
 struct PenpotButtonStyle: ButtonStyle {
     var role: PenpotButtonRole = .primary
     var size: PenpotButtonSize = .regular
     var fullWidth = false
+    var besidePrimary = false
 
     func makeBody(configuration: Configuration) -> some View {
         // A ButtonStyle can't read @Environment(\.isEnabled) directly — without this
         // inner view every .disabled() call site would silently render as enabled.
-        StyleBody(configuration: configuration, role: role, size: size, fullWidth: fullWidth)
+        StyleBody(configuration: configuration, role: role, size: size, fullWidth: fullWidth,
+                  besidePrimary: besidePrimary)
     }
 
     private struct StyleBody: View {
@@ -56,11 +61,13 @@ struct PenpotButtonStyle: ButtonStyle {
         let role: PenpotButtonRole
         let size: PenpotButtonSize
         let fullWidth: Bool
+        let besidePrimary: Bool
 
-        private var isUppercase: Bool { role == .primary || role == .destructive }
+        private var isUppercase: Bool { role == .primary || role == .destructive || besidePrimary }
 
         private var font: Font {
-            switch role {
+            if besidePrimary { return .workSans(.subheadline, weight: .semibold) }
+            return switch role {
             case .primary, .destructive: .workSans(.subheadline, weight: .semibold)
             case .secondary: .workSans(.footnote, weight: .medium)
             case .ghost: .workSans(.subheadline)
@@ -145,10 +152,12 @@ extension ButtonStyle where Self == PenpotButtonStyle {
     /// Penpot's button language. `.penpot(.primary)` for the affirmative action,
     /// `.secondary` for supporting ones, `.ghost` for link-weight, `.link` for a bare
     /// text link with no box at all, `.destructive` for irreversible ones.
+    /// `besidePrimary` gives a button set beside a primary one the primary's label.
     static func penpot(_ role: PenpotButtonRole = .primary,
                        size: PenpotButtonSize = .regular,
-                       fullWidth: Bool = false) -> PenpotButtonStyle {
-        PenpotButtonStyle(role: role, size: size, fullWidth: fullWidth)
+                       fullWidth: Bool = false,
+                       besidePrimary: Bool = false) -> PenpotButtonStyle {
+        PenpotButtonStyle(role: role, size: size, fullWidth: fullWidth, besidePrimary: besidePrimary)
     }
 }
 

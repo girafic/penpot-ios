@@ -89,7 +89,8 @@ struct VersionPreviewView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 12) {
                 Button("Exit") { dismiss() }
-                    .buttonStyle(.penpot(.secondary, size: .compact, fullWidth: true))
+                    .buttonStyle(.penpot(.secondary, size: .compact, fullWidth: true,
+                                         besidePrimary: canRestore))
                 if canRestore {
                     Button("Restore") { confirmsRestore = true }
                         .buttonStyle(.penpot(.primary, size: .compact, fullWidth: true))
