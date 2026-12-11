@@ -1015,7 +1015,7 @@ final class PrototypeLayerView: UIView {
             view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(view)
         }
-        page.pageLayer.page = document.page(at: 1)
+        page.pageLayer.document = document
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -1023,26 +1023,20 @@ final class PrototypeLayerView: UIView {
     /// Draws the bitmap at `pixelScale` pixels per design unit, at most 4096 px a side
     /// (a long board gets a coarser one; the tiles are sharp anyway).
     func prepare(pixelScale: CGFloat) async {
-        guard let pdfPage = page.pageLayer.page else { return }
+        guard let document = page.pageLayer.document else { return }
         let size = bounds.size
         let scale = min(max(pixelScale, 1), 4096 / max(size.width, size.height, 1))
         placeholder.image = await Task.detached(priority: .userInitiated) {
-            Self.bitmap(of: pdfPage, size: size, scale: scale)
+            Self.bitmap(of: document, size: size, scale: scale)
         }.value
     }
 
-    private nonisolated static func bitmap(of page: CGPDFPage, size: CGSize, scale: CGFloat) -> UIImage {
+    private nonisolated static func bitmap(of document: CGPDFDocument, size: CGSize, scale: CGFloat) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         format.opaque = false
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let ctx = context.cgContext
-            let box = page.getBoxRect(.mediaBox)
-            guard box.width > 0, box.height > 0 else { return }
-            ctx.translateBy(x: 0, y: size.height)
-            ctx.scaleBy(x: size.width / box.width, y: -size.height / box.height)
-            ctx.translateBy(x: -box.minX, y: -box.minY)
-            ctx.drawPDFPage(page)
+            document.drawBoard(in: context.cgContext, rect: CGRect(origin: .zero, size: size))
         }
     }
 }

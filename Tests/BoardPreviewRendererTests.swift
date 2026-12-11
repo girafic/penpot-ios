@@ -6,6 +6,8 @@ import XCTest
 /// shared exporter (limit, dedupe, give up, cancel) and never render the same thing twice.
 final class BoardPreviewRendererTests: XCTestCase {
     private var directory: URL!
+    /// Cached renders are named by it, so a raised version leaves these tests alone.
+    private let version = BoardPreviewRenderer.Key.renderVersion
 
     override func setUp() {
         super.setUp()
@@ -38,13 +40,13 @@ final class BoardPreviewRendererTests: XCTestCase {
         let renderer = BoardPreviewRenderer(directory: directory)
         var vector = key("a")
         vector.kind = .vector
-        XCTAssertEqual(vector.fileName, "file_a_1_v6.pdf")
+        XCTAssertEqual(vector.fileName, "file_a_1_v\(version).pdf")
 
         _ = await renderer.image(for: key("a")) { Self.png }
         let pdf = await renderer.pdf(for: vector) { Self.pdf }
         XCTAssertEqual(pdf, Self.pdf)
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.sorted()
-        XCTAssertEqual(files, ["file_a_1_v6.pdf", "file_a_1_v6.png"])
+        XCTAssertEqual(files, ["file_a_1_v\(version).pdf", "file_a_1_v\(version).png"])
 
         var broken = key("b")
         broken.kind = .vector
@@ -117,7 +119,7 @@ final class BoardPreviewRendererTests: XCTestCase {
         let renders = await probe.renders
         XCTAssertEqual(renders, ["a"])
         let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path)
-        XCTAssertEqual(files, ["file_a_2_v6.png"])
+        XCTAssertEqual(files, ["file_a_2_v\(version).png"])
     }
 
     func testServerIsLeftAloneAfterTheExporterIsMissing() async {

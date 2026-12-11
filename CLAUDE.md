@@ -369,6 +369,11 @@ with equal evidence:
   One document for a whole design-system page made `createPDF` take seconds *per board*
   (it paints the whole document), hence one document per board. Two workers, newest
   request first; `createPDF` of a text-heavy board is real work (~0.8 s on a Mac).
+- **`createPDF` cuts a rect taller than 14,400 pt** (200 in, PDF's page limit) into pages
+  of at most that height; a wide one stays one page. A render is all its pages, one under
+  the other (`CGPDFDocument.drawBoard(in:rect:)`, `boardSize`): drawing page 1 alone
+  stretched it over the whole board (a 19,853 pt document: narrow letters, a tall map)
+  and lost the rest. An exported PDF keeps WebKit's pages.
 - **`createPDF` turns every element with a `filter` or a `mask` into a bitmap** (2× on
   a Mac), children and text included: a card with a drop shadow came out stair-stepped
   under zoom. So shadows are drawn from *copies* of the shape (`shadowed`: drop shadows
@@ -739,7 +744,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 299 tests across 27 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 300 tests across 27 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

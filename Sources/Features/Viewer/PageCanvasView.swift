@@ -920,7 +920,7 @@ private final class BoardTileView: UIView {
                   let self, !Task.isCancelled else { return }
             let view = BoardVectorView.PageView(frame: self.bounds)
             view.pageLayer.levelsOfDetailBias = self.detailBias
-            view.pageLayer.page = document.page(at: 1)
+            view.pageLayer.document = document
             view.alpha = 0
             self.addSubview(view)
             self.vectorView = view

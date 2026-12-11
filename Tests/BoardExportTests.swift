@@ -103,6 +103,46 @@ final class BoardExportTests: XCTestCase {
         XCTAssertNil(BoardRenders.joined([Data("not a pdf".utf8)]))
     }
 
+    // WebKit's createPDF cuts a board taller than 14,400 pt into pages of at most that
+    // height: the board is all of them, one under the other, not the first one stretched.
+    func testATallRenderIsItsPagesOneUnderTheOther() throws {
+        let data = NSMutableData()
+        let context = try XCTUnwrap(CGContext(consumer: CGDataConsumer(data: data as CFMutableData)!,
+                                              mediaBox: nil, nil))
+        for (height, color) in [(CGFloat(14_400), UIColor.red), (600, .blue)] {
+            var box = CGRect(x: 0, y: 0, width: 100, height: height)
+            context.beginPage(mediaBox: &box)
+            context.setFillColor(color.cgColor)
+            context.fill(box)
+            context.endPage()
+        }
+        context.closePDF()
+        let document = try XCTUnwrap(CGPDFDocument(CGDataProvider(data: data as CFData)!))
+        XCTAssertEqual(document.boardSize, CGSize(width: 100, height: 15_000))
+
+        let size = CGSize(width: 10, height: 1_500)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            document.drawBoard(in: context.cgContext, rect: CGRect(origin: .zero, size: size))
+        }
+        var pixels = [UInt8](repeating: 0, count: 10 * 1_500 * 4)
+        let bitmap = try XCTUnwrap(CGContext(data: &pixels, width: 10, height: 1_500, bitsPerComponent: 8,
+                                             bytesPerRow: 40, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        bitmap.draw(try XCTUnwrap(image.cgImage), in: CGRect(origin: .zero, size: size))
+        // Rows counted from the top: the first page ends at 1,440 of 1,500.
+        func color(atRow row: Int) -> (red: UInt8, blue: UInt8) {
+            let offset = (row * 10 + 5) * 4
+            return (pixels[offset], pixels[offset + 2])
+        }
+        XCTAssertGreaterThan(color(atRow: 10).red, 200)
+        XCTAssertGreaterThan(color(atRow: 1_430).red, 200)
+        XCTAssertGreaterThan(color(atRow: 1_450).blue, 200)
+        XCTAssertLessThan(color(atRow: 1_450).red, 50)
+        XCTAssertGreaterThan(color(atRow: 1_495).blue, 200)
+    }
+
     // The download goes to the server the app talks to, whatever public URI the
     // exporter put in (a devenv's https port, a LAN address).
     func testDownloadAddressUsesTheAppsServer() {

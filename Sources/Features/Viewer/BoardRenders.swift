@@ -54,8 +54,7 @@ struct BoardRenders: Sendable {
         let key = key(for: board, kind: .preview)
         if let cached = await renderer.cachedImage(for: key) { return cached }
         if let document = await vector(of: board, exporterFallback: false),
-           let page = document.page(at: 1),
-           let image = await Self.rasterize(page) {
+           let image = await Self.rasterize(document) {
             if let png = image.pngData() { await renderer.store(png, for: key) }
             return image
         }
@@ -151,27 +150,25 @@ struct BoardRenders: Sendable {
         vectorKey.kind = .vector
         guard let data = try? await LocalBoardRenderer.shared.pdf(of: drawing(), name: name, server: client.baseURL,
                                                                     key: vectorKey),
-              let page = Self.document(data)?.page(at: 1),
-              let image = await Self.rasterize(page, pixels: pixels) else { return nil }
+              let document = Self.document(data),
+              let image = await Self.rasterize(document, pixels: pixels) else { return nil }
         if let png = image.pngData() { await renderer.store(png, for: key) }
         return image
     }
 
-    /// Draws a PDF page into a bitmap whose long side is `pixels`.
-    private static func rasterize(_ page: CGPDFPage, pixels: Double = BoardPreviewRenderer.targetPixels) async -> UIImage? {
-        let box = page.getBoxRect(.mediaBox)
-        guard box.width > 0, box.height > 0 else { return nil }
-        let scale = pixels / max(box.width, box.height)
-        let size = CGSize(width: (box.width * scale).rounded(), height: (box.height * scale).rounded())
+    /// Draws a render (all its pages, ``CGPDFDocument/drawBoard(in:rect:)``) into a bitmap
+    /// whose long side is `pixels`.
+    private static func rasterize(_ document: CGPDFDocument,
+                                  pixels: Double = BoardPreviewRenderer.targetPixels) async -> UIImage? {
+        let board = document.boardSize
+        guard board.width > 0, board.height > 0 else { return nil }
+        let scale = pixels / max(board.width, board.height)
+        let size = CGSize(width: (board.width * scale).rounded(), height: (board.height * scale).rounded())
         return await Task.detached(priority: .utility) {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             return UIGraphicsImageRenderer(size: size, format: format).image { context in
-                let ctx = context.cgContext
-                ctx.translateBy(x: 0, y: size.height)
-                ctx.scaleBy(x: size.width / box.width, y: -size.height / box.height)
-                ctx.translateBy(x: -box.minX, y: -box.minY)
-                ctx.drawPDFPage(page)
+                document.drawBoard(in: context.cgContext, rect: CGRect(origin: .zero, size: size))
             }
         }.value
     }
