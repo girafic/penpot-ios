@@ -1,7 +1,11 @@
-Small improvements from your feedback.
+Earlier versions of a file, and more from your feedback.
 
+• Versions: open an earlier version of a file. Its boards are marked where they changed or were deleted since, and the boards added since are listed below them. Tap a board to compare it with the file now: drag the divider between the two. Restore the version from there, as in Penpot.
 • Prototypes: the flows of a page have their own menu at the bottom right of the player, showing the flow that is playing.
+• Prototypes: Penpot's Interactions menu. Show what can be tapped always, after a tap on an empty spot, or never.
 • Prototypes: boards hidden in Penpot's view mode stay hidden, as in Penpot. Links to them lead to the first board shown.
+• A link to a file you have no access to lets you request access, as in Penpot.
 • Password fields have an eye that shows what you typed.
 • A wrong password is now reported in plain words.
+• Very tall boards are drawn whole and no longer stretched.
 • Long page names no longer run under the buttons at the top.

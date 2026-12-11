@@ -1,7 +1,11 @@
-Kleine Verbesserungen aus Ihrem Feedback.
+Frühere Versionen einer Datei und weitere Verbesserungen aus Ihrem Feedback.
 
+• Versionen: Öffnen Sie eine frühere Version einer Datei. Ihre Zeichenflächen sind markiert, wo sie seitdem geändert oder gelöscht wurden, und die seitdem hinzugefügten stehen darunter. Tippen Sie auf eine Zeichenfläche, um sie mit dem heutigen Stand zu vergleichen: Ziehen Sie den Trenner zwischen beiden. Von dort lässt sich die Version wiederherstellen, wie in Penpot.
 • Prototypen: Die Flows einer Seite haben ein eigenes Menü unten rechts im Player, das den laufenden Flow zeigt.
+• Prototypen: Penpots Menü „Interaktionen“. Zeigen Sie, was sich antippen lässt, immer, nach einem Tippen auf eine leere Stelle oder nie.
 • Prototypen: Zeichenflächen, die in Penpot nicht im Ansichtsmodus angezeigt werden, bleiben verborgen, wie in Penpot. Links darauf führen zur ersten angezeigten Zeichenfläche.
+• Bei einem Link auf eine Datei, auf die Sie keinen Zugriff haben, können Sie Zugang anfordern, wie in Penpot.
 • Passwortfelder haben ein Auge, das zeigt, was Sie eingegeben haben.
 • Ein falsches Passwort wird jetzt verständlich gemeldet.
+• Sehr hohe Zeichenflächen werden vollständig und nicht mehr gestreckt gezeigt.
 • Lange Seitennamen laufen nicht mehr unter die Knöpfe oben.
