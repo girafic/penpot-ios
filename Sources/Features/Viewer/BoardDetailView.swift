@@ -213,7 +213,8 @@ struct BoardDetailView: View {
         .fullScreenCover(isPresented: $showCanvas) {
             PenpotCanvasView(baseURL: baseURL, fileID: fileID, teamID: teamID,
                              pages: playerPages,
-                             initialPageID: current.pageID, title: current.name)
+                             initialPageID: current.pageID, title: current.name,
+                             nativeView: .board)
         }
         .fullScreenCover(isPresented: $showViewMode) {
             PrototypePlayerView(fileID: fileID, teamID: teamID, revision: revision,

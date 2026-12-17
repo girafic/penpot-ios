@@ -7,5 +7,6 @@ Frühere Versionen einer Datei und weitere Verbesserungen aus Ihrem Feedback.
 • Bei einem Link auf eine Datei, auf die Sie keinen Zugriff haben, können Sie Zugang anfordern, wie in Penpot.
 • Passwortfelder haben ein Auge, das zeigt, was Sie eingegeben haben.
 • Ein falsches Passwort wird jetzt verständlich gemeldet.
+• Live-Canvas: Ist eine Seite zu groß dafür, führt die Meldung direkt zurück zur Zeichenfläche oder Seite.
 • Sehr hohe Zeichenflächen werden vollständig und nicht mehr gestreckt gezeigt.
 • Lange Seitennamen laufen nicht mehr unter die Knöpfe oben.

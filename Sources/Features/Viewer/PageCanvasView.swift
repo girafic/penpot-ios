@@ -279,7 +279,8 @@ struct PageCanvasView: View {
             .fullScreenCover(isPresented: $showsLiveCanvas) {
                 if let baseURL = appState.client?.baseURL {
                     PenpotCanvasView(baseURL: baseURL, fileID: fileID, teamID: teamID,
-                                     pages: canvasPages, initialPageID: page.id, title: fileName)
+                                     pages: canvasPages, initialPageID: page.id, title: fileName,
+                                     nativeView: .page { pageID = $0 })
                 }
             }
         }

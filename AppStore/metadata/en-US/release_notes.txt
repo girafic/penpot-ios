@@ -7,5 +7,6 @@ Earlier versions of a file, and more from your feedback.
 • A link to a file you have no access to lets you request access, as in Penpot.
 • Password fields have an eye that shows what you typed.
 • A wrong password is now reported in plain words.
+• Live canvas: where a page is too large for it, the message leads you straight back to the board or page.
 • Very tall boards are drawn whole and no longer stretched.
 • Long page names no longer run under the buttons at the top.

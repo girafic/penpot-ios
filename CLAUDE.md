@@ -568,7 +568,12 @@ with equal evidence:
   (WebGL dies within a second on a 4 GB iPhone; heavy pages die without it, in Safari too).
   Without `webViewWebContentProcessDidTerminate` WebKit reloads by itself, which loops.
   `PenpotCanvasView` falls back from WebGL to the classic renderer once, then shows a
-  memory error whose retry rebuilds the web view (`webViewID`).
+  memory error. Its first button leads to what the app draws itself behind the canvas
+  (`PenpotCanvasView.NativeView`: the board it was opened from, or the page canvas, which
+  goes along to the page the live canvas was at), so nobody has to know there are two
+  renderers; the retry beside it rebuilds the web view (`webViewID`), as does picking
+  another page after a failure. To see it in the Simulator, end the canvas' web content
+  process (its PID is in the log's `didStartProvisionalLoadForFrame`).
 - **Prototypes play natively** (`Prototype/`), so a design system no longer needs
   Penpot's web app in a web view (below): `get-page` → `PrototypeModel` (what a tap
   runs) → `PrototypeStageView` (one zoomable `BoardViewport` per board, the vector

@@ -27,6 +27,15 @@ let emptyStateIconSize: CGFloat = 48
 struct ErrorStateView: View {
     let message: String
     var retry: (() -> Void)?
+    var alternative: Alternative?
+
+    /// Another way to what failed, beside trying again.
+    struct Alternative {
+        let title: LocalizedStringKey
+        /// Trying again would most likely fail the same way, so this is the button to take.
+        var isPreferred = false
+        let action: () -> Void
+    }
 
     var body: some View {
         ContentUnavailableView {
@@ -34,9 +43,19 @@ struct ErrorStateView: View {
         } description: {
             Text(message)
         } actions: {
+            let prefersAlternative = alternative?.isPreferred == true
+            if let alternative, prefersAlternative {
+                Button(alternative.title, action: alternative.action)
+                    .buttonStyle(.penpot(.primary, size: .compact))
+            }
             if let retry {
                 Button("Try Again", action: retry)
-                    .buttonStyle(.penpot(.primary, size: .compact))
+                    .buttonStyle(.penpot(prefersAlternative ? .secondary : .primary, size: .compact,
+                                         besidePrimary: prefersAlternative))
+            }
+            if let alternative, !prefersAlternative {
+                Button(alternative.title, action: alternative.action)
+                    .buttonStyle(.penpot(.secondary, size: .compact, besidePrimary: retry != nil))
             }
         }
         .navigationChromeFollowsAppearance()

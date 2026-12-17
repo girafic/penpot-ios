@@ -25,6 +25,16 @@ struct PenpotCanvasView: View {
     let teamID: String?
     let pages: [CanvasPage]
     let title: String
+    let nativeView: NativeView?
+
+    /// What the app draws itself behind this canvas. Where the canvas fails, the error leads
+    /// there: nobody should have to know that there are two renderers to get on.
+    enum NativeView {
+        /// The board the canvas was opened from.
+        case board
+        /// The page canvas, told the page this canvas was at.
+        case page((String) -> Void)
+    }
 
     @State private var selectedPageID: String
     @State private var barWidth: CGFloat?
@@ -40,12 +50,13 @@ struct PenpotCanvasView: View {
     @State private var ranOutOfMemory = false
 
     init(baseURL: URL, fileID: String, teamID: String?, pages: [CanvasPage],
-         initialPageID: String, title: String) {
+         initialPageID: String, title: String, nativeView: NativeView? = nil) {
         self.baseURL = baseURL
         self.fileID = fileID
         self.teamID = teamID
         self.pages = pages
         self.title = title
+        self.nativeView = nativeView
         _selectedPageID = State(initialValue: initialPageID)
     }
 
@@ -138,13 +149,10 @@ struct PenpotCanvasView: View {
                 }
                 if failed {
                     ErrorStateView(message: ranOutOfMemory
-                                   ? .appLocalized("This page needs more memory than iOS allows for the canvas. Try a smaller page.")
-                                   : .appLocalized("Couldn't load the canvas.")) {
-                        failed = false
-                        ranOutOfMemory = false
-                        isLoading = true
-                        webViewID += 1
-                    }
+                                   ? .appLocalized("This page is too large for the live canvas on this device.")
+                                   : .appLocalized("Couldn't load the canvas."),
+                                   retry: reload,
+                                   alternative: nativeAlternative)
                 }
             }
             .overlay(alignment: .bottom) {
@@ -163,6 +171,32 @@ struct PenpotCanvasView: View {
                 ToolbarItem(placement: .topBarLeading) { DoneButton(compact: compactBar) { dismiss() } }
                 ToolbarItem(placement: .principal) { pageSwitcher }
             }
+        }
+        // The failure belonged to the last page, and its web view may have no process left.
+        .onChange(of: selectedPageID) { if failed { reload() } }
+    }
+
+    /// Builds a fresh web view: "Retry", or another page after a failure.
+    private func reload() {
+        failed = false
+        ranOutOfMemory = false
+        isLoading = true
+        webViewID += 1
+    }
+
+    /// The way from the error to the app's own view of the board or page. A page too heavy
+    /// for the web view fails again on a retry, so there it is the first button.
+    private var nativeAlternative: ErrorStateView.Alternative? {
+        switch nativeView {
+        case .board:
+            .init(title: "Show board", isPreferred: ranOutOfMemory) { dismiss() }
+        case .page(let show):
+            .init(title: "Show page", isPreferred: ranOutOfMemory) {
+                show(selectedPageID)
+                dismiss()
+            }
+        case nil:
+            nil
         }
     }
 

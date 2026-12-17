@@ -88466,6 +88466,410 @@
         }
       }
     },
+    "Show board" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار لوح الرسم"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra el tauler"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit tabuli"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichenfläche anzeigen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εμφάνιση τραπεζιού εργασίας"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar tablero"
+          }
+        },
+        "eu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erakutsi arbela"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نمایش آرت‌بورد"
+          }
+        },
+        "fo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vís borðið"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le plan de travail"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le tableau"
+          }
+        },
+        "gl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar o taboleiro"
+          }
+        },
+        "ha" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuna allo"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצגת הלוח"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बोर्ड दिखाएँ"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži ploču"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan papan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra tavola da disegno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボードを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보드 표시"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rādīt plātni"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis tegnebrettet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bord tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż obszar kompozycji"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar tela"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar prancheta"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afișează placa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать доску"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прикажи таблу"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalışma yüzeyini göster"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показати дошку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示画板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示畫板"
+          }
+        }
+      }
+    },
+    "Show page" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار الصفحة"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra la pàgina"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit stránku"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite anzeigen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εμφάνιση σελίδας"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar página"
+          }
+        },
+        "eu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erakutsi orrialdea"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نمایش صفحه"
+          }
+        },
+        "fo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vís síðuna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la page"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la page"
+          }
+        },
+        "gl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar a páxina"
+          }
+        },
+        "ha" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuna shafi"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצגת העמוד"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पृष्ठ दिखाएँ"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži stranicu"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan halaman"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra pagina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지 표시"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rādīt lapu"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis siden"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż stronę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar página"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar página"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afișează pagina"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать страницу"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прикажи страницу"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfayı göster"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показати сторінку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示页面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示頁面"
+          }
+        }
+      }
+    },
     "Show resolved comments" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -114049,205 +114453,205 @@
         }
       }
     },
-    "This page needs more memory than iOS allows for the canvas. Try a smaller page." : {
+    "This page is too large for the live canvas on this device." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تحتاج هذه الصفحة إلى ذاكرة أكثر مما يسمح به iOS للوحة القماشية. جرّب صفحة أصغر."
+            "value" : "هذه الصفحة أكبر من أن تُعرض في اللوحة القماشية المباشرة على هذا الجهاز."
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquesta pàgina necessita més memòria de la que l’iOS permet al llenç. Proveu una pàgina més petita."
+            "value" : "Aquesta pàgina és massa gran per al llenç en directe en aquest dispositiu."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tato stránka potřebuje víc paměti, než iOS plátnu povoluje. Zkuste menší stránku."
+            "value" : "Tato stránka je na tomto zařízení pro živé plátno příliš velká."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Seite braucht mehr Speicher, als iOS dem Canvas erlaubt. Versuchen Sie eine kleinere Seite."
+            "value" : "Diese Seite ist auf diesem Gerät zu groß für den Live-Canvas."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Αυτή η σελίδα χρειάζεται περισσότερη μνήμη από όση επιτρέπει το iOS για τον καμβά. Δοκιμάστε μια μικρότερη σελίδα."
+            "value" : "Αυτή η σελίδα είναι πολύ μεγάλη για τον ζωντανό καμβά σε αυτή τη συσκευή."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta página necesita más memoria de la que iOS permite al lienzo. Prueba con una página más pequeña."
+            "value" : "Esta página es demasiado grande para el lienzo en vivo en este dispositivo."
           }
         },
         "eu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Orri honek iOSek mihiseari uzten diona baino memoria gehiago behar du. Saiatu orri txikiago batekin."
+            "value" : "Orrialde hau handiegia da gailu honetan zuzeneko mihiserako."
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "این صفحه به حافظه‌ای بیش از آنچه iOS به بوم اجازه می‌دهد نیاز دارد. یک صفحهٔ کوچک‌تر را امتحان کنید."
+            "value" : "این صفحه برای بوم زنده در این دستگاه بیش از حد بزرگ است."
           }
         },
         "fo" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hendan síðan tørvar meira minni, enn iOS loyvir lørifti. Royn eina minni síðu."
+            "value" : "Hendan síðan er ov stór til livandi lørift á hesi eindini."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette page nécessite plus de mémoire qu’iOS n’en autorise pour le canevas. Essayez une page plus petite."
+            "value" : "Cette page est trop volumineuse pour le canevas en direct sur cet appareil."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette page nécessite plus de mémoire qu’iOS n’en autorise pour le canevas. Essayez une page plus petite."
+            "value" : "Cette page est trop volumineuse pour le canevas en direct sur cet appareil."
           }
         },
         "gl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta páxina necesita máis memoria da que iOS permite ao lenzo. Proba cunha páxina máis pequena."
+            "value" : "Esta páxina é demasiado grande para o lenzo en directo neste dispositivo."
           }
         },
         "ha" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wannan shafi yana buƙatar ƙwaƙwalwa fiye da yadda iOS ta yarda wa zanen. Gwada ƙaramin shafi."
+            "value" : "Wannan shafi ya yi girma da yawa don zane kai tsaye a wannan na'ura."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הדף הזה דורש יותר זיכרון ממה ש־iOS מאפשרת למשטח הציור. כדאי לנסות דף קטן יותר."
+            "value" : "העמוד הזה גדול מדי למשטח הציור החי במכשיר הזה."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इस पृष्ठ को iOS द्वारा कैनवास के लिए दी जाने वाली मेमोरी से अधिक मेमोरी चाहिए। कोई छोटा पृष्ठ आज़माएँ।"
+            "value" : "यह पृष्ठ इस डिवाइस पर लाइव कैनवास के लिए बहुत बड़ा है।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ova stranica treba više memorije nego što iOS dopušta platnu. Pokušaj s manjom stranicom."
+            "value" : "Ova je stranica prevelika za platno uživo na ovom uređaju."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Halaman ini memerlukan memori lebih besar daripada yang diizinkan iOS untuk kanvas. Coba halaman yang lebih kecil."
+            "value" : "Halaman ini terlalu besar untuk kanvas langsung di perangkat ini."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa pagina richiede più memoria di quella che iOS consente al canvas. Prova con una pagina più piccola."
+            "value" : "Questa pagina è troppo grande per la canvas in tempo reale su questo dispositivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このページには、iOS がキャンバスに許可している以上のメモリが必要です。より小さいページをお試しください。"
+            "value" : "このページは大きすぎるため、このデバイスではライブキャンバスに表示できません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 페이지는 iOS가 캔버스에 허용하는 것보다 많은 메모리가 필요합니다. 더 작은 페이지를 사용해 보세요."
+            "value" : "이 페이지는 너무 커서 이 기기의 라이브 캔버스에 표시할 수 없습니다."
           }
         },
         "lv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Šai lapai vajag vairāk atmiņas, nekā iOS atļauj kanvai. Mēģiniet mazāku lapu."
+            "value" : "Šī lapa ir pārāk liela tiešsaistes kanvai šajā ierīcē."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Denne siden trenger mer minne enn iOS tillater for lerretet. Prøv en mindre side."
+            "value" : "Denne siden er for stor for live-lerretet på denne enheten."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deze pagina heeft meer geheugen nodig dan iOS het canvas toestaat. Probeer een kleinere pagina."
+            "value" : "Deze pagina is te groot voor het live-canvas op dit apparaat."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta strona wymaga więcej pamięci, niż iOS przydziela płótnu. Spróbuj mniejszej strony."
+            "value" : "Ta strona jest za duża na płótno na żywo na tym urządzeniu."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta página precisa de mais memória do que o iOS permite para o canvas. Tente uma página menor."
+            "value" : "Esta página é grande demais para o canvas ao vivo neste dispositivo."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta página precisa de mais memória do que o iOS permite para a tela. Experimenta uma página mais pequena."
+            "value" : "Esta página é demasiado grande para a tela em direto neste dispositivo."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Această pagină are nevoie de mai multă memorie decât permite iOS pentru canvas. Încearcă o pagină mai mică."
+            "value" : "Această pagină este prea mare pentru canvasul live pe acest dispozitiv."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этой странице нужно больше памяти, чем iOS выделяет холсту. Попробуйте страницу поменьше."
+            "value" : "Эта страница слишком большая для живого холста на этом устройстве."
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Овој страници треба више меморије него што iOS дозвољава платну. Покушајте са мањом страницом."
+            "value" : "Ова страница је превелика за живо платно на овом уређају."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu sayfa, iOS'un tuvale izin verdiğinden daha fazla bellek gerektiriyor. Daha küçük bir sayfa deneyin."
+            "value" : "Bu sayfa, bu cihazdaki canlı tuval için çok büyük."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Цій сторінці потрібно більше пам’яті, ніж iOS дозволяє полотну. Спробуйте меншу сторінку."
+            "value" : "Ця сторінка завелика для живого полотна на цьому пристрої."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此页面所需的内存超出了 iOS 允许画布使用的范围。请尝试较小的页面。"
+            "value" : "此页面过大，无法在此设备上用实时画布显示。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此頁面所需的記憶體超出 iOS 允許畫布使用的範圍。請嘗試較小的頁面。"
+            "value" : "此頁面過大，無法在此裝置上以即時畫布顯示。"
           }
         }
       }
