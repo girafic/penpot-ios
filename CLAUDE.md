@@ -492,6 +492,25 @@ with equal evidence:
   shapes dimmed, a component's insides in `--color-accent-secondary`, icons from
   `util/shape_icon.cljs` (`InspectBoard.layerIcon`). A shape picked on the board opens
   its parents and scrolls into view; a second tap on the selected row shows its Info.
+  The **Code tab** is Penpot's `code.cljs`: "Copy all code" (English in Penpot too), the
+  CSS of the shape and its subtree, and its markup with Penpot's HTML / SVG switch; each
+  section folds with Penpot's arrow and scrolls sideways (lines keep their indentation),
+  long code is cut for display (`InspectMarkup.preview`), the copy buttons copy all of it.
+  The HTML (`InspectMarkup`, a port of `markup_html.cljs` and `html_text.cljs` in code
+  mode) matches what Penpot's frontend writes after `js-beautify`, checked by running its
+  `generate-formatted-markup-code` in the devenv's view mode (a share link; the
+  namespaces are globals in the dev build). The SVG comes from the app's writer in
+  `codeMarkup` mode (`PenpotSVG.Page.markup(of:)`): texts as SVG `<text>` from their
+  `positionData` like Penpot's export (`svg_text.cljs`), no layout pass, laid out an
+  element per line; Penpot's own (`render/object-svg`) differs in ids and attribute order.
+  "Copy all code" is Penpot's `page-template`: fonts (`@font-face`, Google's stylesheet
+  fetched), the prelude and the CSS, then the markup, every image and font inside as a
+  data URI (`embeddingResources`; the media URLs need a session).
+  `InspectCSS` follows upstream's gradient CSS of 2026-12-09: a linear gradient keeps its
+  angle and stop places, a radial one its ellipse, a gradient stroke is a transparent
+  `border` plus `border-image`, or SVG where `border-image` can't draw it (round corners,
+  not solid). Penpot's own `gradient-border-image-unfit?` calls the shape as a function,
+  which a shape *record* isn't: on develop, Inspect throws for such a stroke.
 - The page canvas is native (`PageCanvasView`): boards at their selrect positions in a
   `UIScrollView`, plus **islands**: root shapes outside any board, grouped by proximity
   (`PenpotSVG.islands`) and drawn like boards (id `island-<lowest shape id>` through
@@ -787,14 +806,15 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 317 tests across 29 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 327 tests across 30 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
 PDFs, the file's search index, files kept offline, a version against the file now,
-Inspect's distances between two shapes and its exports, the files for iOS search, and a WebKit SVG→PDF
+Inspect's distances between two shapes, its exports and its HTML (against Penpot's own
+output) and SVG, the files for iOS search, and a WebKit SVG→PDF
 probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

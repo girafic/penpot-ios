@@ -13,6 +13,9 @@ struct InspectBoard {
     let boardID: String
     /// The board's rect on the canvas.
     let rect: CGRect
+    /// New for every load, so what is made from the shapes (the Code tab) is made again when
+    /// the board changed live.
+    let generation = UUID()
 
     var objects: [String: Object] { page.objects }
 

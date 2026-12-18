@@ -80,6 +80,9 @@ your team uploaded come from your Penpot server.
   (Spotlight) finds them and Shortcuts can offer them. They stay on your device, in the
   system's search index and the app's own storage. You can turn search off for the app
   in its Siri and Search settings in iOS Settings.
+- **Launcher shortcuts (Android):** the names of the last files you opened, so that
+  touching and holding the app's icon offers them. They stay on your device, in the
+  system's list of the app's shortcuts. Logging out or removing the account removes them.
 
 None of this leaves your device, except what the app sends to your Penpot server to do
 what you ask. On Android, none of the app's data goes into backups or moves to a new

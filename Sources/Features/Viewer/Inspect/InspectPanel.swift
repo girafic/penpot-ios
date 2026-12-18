@@ -3,7 +3,9 @@ import UIKit
 
 /// Penpot's inspect sidebar (`ui/inspect/right_sidebar.cljs`) for one shape: its "Info"
 /// tab, the attribute panels in Penpot's order for its type (`attributes.cljs`
-/// `type->options`), and its "Code" tab, the shape's CSS (``InspectCSS``).
+/// `type->options`), and its "Code" tab (`code.cljs`): the CSS of the shape and everything in it
+/// (``InspectCSS``), its HTML or SVG (``InspectMarkup``) and "Copy all code", a page of both
+/// with the fonts and images inside.
 ///
 /// Every row copies what Penpot's copy button beside it copies (`property: value;`), a
 /// section's title copies the whole section. Penpot leaves CSS property names and a few
@@ -45,6 +47,23 @@ struct InspectPanel: View {
     @State private var colorFormat: InspectCSS.ColorFormat = .hex
     @State private var showsCopied = false
     @State private var copiedTask: Task<Void, Never>?
+    /// The Code tab's markup: Penpot's HTML / SVG switch.
+    @State private var markupKind: InspectMarkup.Kind = .html
+    @State private var generatedCode: GeneratedCode?
+    @State private var isCopyingAll = false
+    /// The Code tab's sections folded away, as Penpot's arrows fold them.
+    @State private var collapsedCode: Set<CodeSection> = []
+
+    private enum CodeSection: Hashable { case css, markup }
+
+    /// The Code tab's code for one shape and markup kind, made once rather than on every pass.
+    private struct GeneratedCode {
+        let key: String
+        let css: String
+        let markup: String
+        let cssPreview: String
+        let markupPreview: String
+    }
 
     enum Tab: Hashable { case layers, info, code }
 
@@ -548,22 +567,131 @@ struct InspectPanel: View {
 
     // MARK: - Code
 
+    private var codeKey: String { "\(board.generation)|\(selectedID)|\(markupKind)" }
+
     private var code: some View {
-        let css = InspectCSS.stylesheet([selectedID], objects: objects, prelude: false)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                sectionTitle(Text(verbatim: "CSS"))
-                Button { copy(css) } label: { AppIcon.copy.image }
-                    .buttonStyle(.penpot(.ghost, size: .compact))
-                    .accessibilityLabel("Copy to clipboard")
+        VStack(alignment: .leading, spacing: 16) {
+            Button { Task { await copyAllCode() } } label: {
+                // Penpot doesn't translate it either.
+                Text(verbatim: "Copy all code")
+                    .frame(maxWidth: .infinity)
             }
-            Text(verbatim: css)
-                .font(.system(.caption, design: .monospaced))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.penpotSurface))
+            .buttonStyle(.penpot(.secondary))
+            .disabled(isCopyingAll)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    collapseButton(.css, title: "CSS") {
+                        sectionTitle(Text(verbatim: "CSS"))
+                    }
+                    copyButton(generatedCode?.css)
+                }
+                if !collapsedCode.contains(.css) { codeBlock(generatedCode?.cssPreview) }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    collapseButton(.markup, title: markupKind == .svg ? "SVG" : "HTML") { EmptyView() }
+                    PenpotSegmentedPicker(selection: $markupKind, segments: [(.html, Text(verbatim: "HTML")),
+                                                                            (.svg, Text(verbatim: "SVG"))])
+                        .frame(width: 150)
+                    Spacer()
+                    copyButton(generatedCode?.markup)
+                }
+                if !collapsedCode.contains(.markup) { codeBlock(generatedCode?.markupPreview) }
+            }
         }
+        .task(id: codeKey) { generateCode() }
+    }
+
+    /// Penpot's arrow before a code section: right when folded, down when open.
+    private func collapseButton<Label: View>(_ section: CodeSection, title: String,
+                                            @ViewBuilder label: () -> Label) -> some View {
+        let collapsed = collapsedCode.contains(section)
+        return Button {
+            withAnimation(.easeOut(duration: 0.18)) {
+                if collapsed { collapsedCode.remove(section) } else { collapsedCode.insert(section) }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                (collapsed ? AppIcon.chevronRight : AppIcon.chevronDown).image(size: 12)
+                    .foregroundStyle(Color.penpotIconGray)
+                    .frame(width: 24, height: 32)
+                label()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(collapsed ? Text("Collapsed") : Text("Expanded"))
+    }
+
+    private func copyButton(_ text: String?) -> some View {
+        Button { copy(text ?? "") } label: { AppIcon.copy.image }
+            .buttonStyle(.penpot(.ghost, size: .compact))
+            .accessibilityLabel("Copy to clipboard")
+            .disabled(text?.isEmpty ?? true)
+    }
+
+    @ViewBuilder
+    private func codeBlock(_ code: String?) -> some View {
+        Group {
+            if let code {
+                // Lines keep their indentation: the block scrolls sideways instead of wrapping.
+                ScrollView(.horizontal) {
+                    Text(verbatim: code)
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(14)
+                }
+                .scrollIndicators(.hidden)
+            } else {
+                PencilLoaderView()
+                    .frame(width: 72)
+                    .frame(maxWidth: .infinity)
+                    .padding(14)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.penpotSurface))
+    }
+
+    /// The CSS of the shape's subtree and its markup, as Penpot's code view makes them.
+    private func generateCode() {
+        let key = codeKey
+        guard generatedCode?.key != key else { return }
+        let server = appState.client?.baseURL
+        let css = InspectCSS.stylesheet([selectedID], objects: objects, prelude: false, server: server)
+        let markup = markupKind == .svg
+            ? InspectMarkup.svg(selectedID, board: board)
+            : InspectMarkup.html(selectedID, board: board, server: server)
+        generatedCode = GeneratedCode(key: key, css: css, markup: markup,
+                                      cssPreview: InspectMarkup.preview(css),
+                                      markupPreview: InspectMarkup.preview(markup))
+    }
+
+    /// Penpot's "Copy all code": a page with the fonts, Penpot's base styles and the shape's
+    /// CSS in its head, the markup in its body, images and fonts inside as data URIs (their
+    /// URLs need a session or a CORS header a page elsewhere doesn't get).
+    private func copyAllCode() async {
+        isCopyingAll = true
+        defer { isCopyingAll = false }
+        let server = appState.client?.baseURL
+        let fonts = board.page.fonts(of: [selectedID])
+        var fontCSS = fonts.css
+        for url in fonts.googleStylesheets {
+            if let (data, response) = try? await URLSession.shared.data(from: url),
+               (response as? HTTPURLResponse)?.statusCode == 200, let css = String(data: data, encoding: .utf8) {
+                fontCSS += (fontCSS.isEmpty ? "" : "\n") + css
+            }
+        }
+        let style = fontCSS + "\n" + InspectCSS.stylesheet([selectedID], objects: objects, server: server)
+        let markup = markupKind == .svg
+            ? InspectMarkup.svg(selectedID, board: board)
+            : InspectMarkup.html(selectedID, board: board, server: server)
+        let page = await InspectMarkup.embeddingResources(InspectMarkup.page(style: style, markup: markup))
+        copy(page)
     }
 
     // MARK: - Rows

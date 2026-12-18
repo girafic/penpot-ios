@@ -429,11 +429,11 @@ final class InspectCSSTests: XCTestCase {
             ["fillOpacity": 1, "fillColorGradient": ["type": gradientType, "startX": 0.5, "startY": 0,
                                                      "endX": 0.5, "endY": 1, "width": 1, "stops": stops]]
         }
-        // Penpot ignores the gradient's angle, and prints the offset as JavaScript computes it.
+        // Without a box (no selrect) the points are relative to 1×1; offsets rounded to 2 decimals.
         XCTAssertEqual(InspectCSS.value("background", shape: ["fills": [fill("linear")]], objects: [:]),
-                       "linear-gradient(to bottom, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 56.99999999999999%,rgba(0, 255, 0, 1) 100%)")
+                       "linear-gradient(180deg, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 57%,rgba(0, 255, 0, 1) 100%)")
         XCTAssertEqual(InspectCSS.value("background", shape: ["fills": [fill("radial")]], objects: [:]),
-                       "radial-gradient(circle, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 56.99999999999999%,rgba(0, 255, 0, 1) 100%)")
+                       "radial-gradient(ellipse 100% 100% at 50% 0%, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 57%,rgba(0, 255, 0, 1) 100%)")
 
         let server = URL(string: "https://penpot.test")!
         let image: [String: Any] = ["id": "img1", "width": 10, "height": 10, "mtype": "image/png"]
@@ -442,7 +442,70 @@ final class InspectCSSTests: XCTestCase {
                        "url(https://penpot.test/assets/by-file-media-id/img1) no-repeat center center / cover")
         XCTAssertEqual(InspectCSS.value("background", shape: ["fills": [["fillImage": image, "fillOpacity": 0.5]]],
                                         objects: [:], server: server),
-                       "linear-gradient(to bottom, rgba(255, 255, 255, 0.5) 0%,rgba(255, 255, 255, 0.5) 0%), url(https://penpot.test/assets/by-file-media-id/img1) no-repeat center center / cover")
+                       "linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%,rgba(255, 255, 255, 0.5) 0%), url(https://penpot.test/assets/by-file-media-id/img1) no-repeat center center / cover")
+    }
+
+    /// Expected values from Penpot's `uc/gradient->css` and `style-css` (penpot/penpot@develop,
+    /// run in its frontend).
+    func testGradientGeometryAndBorderImage() {
+        let stops: [[String: Any]] = [["color": "#ff0000", "opacity": 1, "offset": 0],
+                                      ["color": "#0000ff", "opacity": 0.5, "offset": 0.57],
+                                      ["color": "#00ff00", "opacity": 1, "offset": 1]]
+        func gradient(_ type: String, _ sx: Double, _ sy: Double, _ ex: Double, _ ey: Double,
+                      width: Double = 1) -> [String: Any] {
+            ["type": type, "startX": sx, "startY": sy, "endX": ex, "endY": ey, "width": width, "stops": stops]
+        }
+        func css(_ gradient: [String: Any], _ width: Double, _ height: Double) -> String {
+            InspectCSS.gradient(gradient, size: CGSize(width: width, height: height))
+        }
+        XCTAssertEqual(css(gradient("linear", 0, 0, 1, 1), 200, 100),
+                       "linear-gradient(116.57deg, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 57%,rgba(0, 255, 0, 1) 100%)")
+        XCTAssertEqual(css(gradient("linear", 0.2, 0.9, 0.7, 0.1), 120, 300),
+                       "linear-gradient(14.04deg, rgba(255, 0, 0, 1) 10.91%,rgba(0, 0, 255, 0.5) 54.95%,rgba(0, 255, 0, 1) 88.18%)")
+        // A negative width reflects the ellipse: same size.
+        XCTAssertEqual(css(gradient("radial", 0.5, 0.5, 1, 0.5, width: -0.6), 200, 100),
+                       "radial-gradient(ellipse 50% 120% at 50% 50%, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 57%,rgba(0, 255, 0, 1) 100%)")
+        XCTAssertEqual(css(gradient("radial", 0.3, 0.2, 0.4, 0.9, width: 2), 80, 160),
+                       "radial-gradient(ellipse 140.36% 70.18% at 30% 20%, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 57%,rgba(0, 255, 0, 1) 100%)")
+
+        // A fill's gradient is relative to the shape's box.
+        let box: [String: Any] = ["x": 0, "y": 0, "width": 200, "height": 100]
+        let radialFill: [String: Any] = [
+            "fillOpacity": 1,
+            "fillColorGradient": ["type": "radial", "startX": 0.5, "startY": 0.5, "endX": 0.5, "endY": 1, "width": 1,
+                                  "stops": [["color": "#ffffff", "opacity": 1, "offset": 0],
+                                            ["color": "#000000", "opacity": 1, "offset": 1]]],
+        ]
+        XCTAssertEqual(InspectCSS.value("background", shape: ["type": "rect", "selrect": box, "fills": [radialFill]],
+                                        objects: [:]),
+                       "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 255, 255, 1) 0%,rgba(0, 0, 0, 1) 100%)")
+
+        // A gradient stroke: a transparent border and the gradient as `border-image`…
+        var stroke: [String: Any] = [
+            "strokeWidth": 2, "strokeOpacity": 1, "strokeAlignment": "inner", "strokeStyle": "solid",
+            "strokeColorGradient": ["type": "linear", "startX": 0, "startY": 0, "endX": 1, "endY": 1, "width": 1,
+                                    "stops": [["color": "#ff0000", "opacity": 1, "offset": 0],
+                                              ["color": "#0000ff", "opacity": 0.5, "offset": 1]]],
+        ]
+        let rect: [String: Any] = ["type": "rect", "selrect": box, "strokes": [stroke],
+                                   "r1": 0, "r2": 0, "r3": 0, "r4": 0]
+        XCTAssertEqual(InspectCSS.value("border", shape: rect, objects: [:]), "2px solid transparent")
+        XCTAssertEqual(InspectCSS.value("border-image", shape: rect, objects: [:]),
+                       "linear-gradient(116.57deg, rgba(255, 0, 0, 1) 0%,rgba(0, 0, 255, 0.5) 100%) 1")
+        // …unless it can't draw it (round corners, a dashed line): then the shape is SVG.
+        var rounded = rect
+        rounded["r2"] = 3
+        XCTAssertNil(InspectCSS.value("border", shape: rounded, objects: [:]))
+        stroke["strokeStyle"] = "dashed"
+        var dashed = rect
+        dashed["strokes"] = [stroke]
+        XCTAssertNil(InspectCSS.value("border-image", shape: dashed, objects: [:]))
+        // A solid color keeps its border, and no border-image.
+        let solid: [String: Any] = ["type": "rect", "selrect": box,
+                                    "strokes": [["strokeWidth": 2, "strokeOpacity": 1, "strokeAlignment": "inner",
+                                                 "strokeStyle": "solid", "strokeColor": "#ff0000"]]]
+        XCTAssertEqual(InspectCSS.value("border", shape: solid, objects: [:]), "2px solid #ff0000FF")
+        XCTAssertNil(InspectCSS.value("border-image", shape: solid, objects: [:]))
     }
 
     // MARK: - Names and numbers

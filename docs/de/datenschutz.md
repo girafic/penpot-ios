@@ -86,6 +86,10 @@ Penpot-Server.
   (Spotlight) sie findet und Kurzbefehle sie anbieten können. Sie bleiben auf Ihrem Gerät,
   im Suchindex des Systems und im eigenen Speicher der App. Die Suche schalten Sie für die
   App in deren Einstellungen für Siri und Suche in den iOS-Einstellungen aus.
+- **Verknüpfungen am App-Symbol (Android):** die Namen der zuletzt geöffneten Dateien,
+  damit langes Drücken auf das Symbol der App sie anbietet. Sie bleiben auf Ihrem Gerät, in
+  der Liste der Verknüpfungen der App beim System. Abmelden oder das Konto entfernen
+  löscht sie.
 
 Nichts davon verlässt Ihr Gerät, außer dem, was die App an Ihren Penpot-Server sendet, um
 auszuführen, was Sie verlangen. Unter Android gelangen die Daten der App auch nicht in

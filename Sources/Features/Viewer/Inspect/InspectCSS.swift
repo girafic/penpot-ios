@@ -9,12 +9,14 @@ import Foundation
 /// - numbers print the way JavaScript prints them (`1`, `0.5`, `30.000000000000004`); sizes
 ///   and positions are rounded to 2 decimals first (`fmt/format-pixels`);
 /// - a color is the stored hex plus the opacity in hex (`#ff0000FF`), or `rgba(…)`/`hsla(…)`
-///   in those color spaces; gradients are always `to bottom` / `circle`, stops joined
-///   without a space;
+///   in those color spaces; a linear gradient keeps its angle and where its stops fall, a
+///   radial one its centre and ellipse (`uc/gradient->css`), stops joined without a space;
+///   a stroke with a gradient is a transparent border and a `border-image`;
 /// - `left`/`top` are relative to the parent (minus its border), and absent for root boards
 ///   and for children of a flex or grid layout that aren't absolute;
 /// - shapes Penpot draws as SVG (paths, booleans, imported SVG, masks, several fills, a stroke
-///   that isn't inner, a text with shadows or strokes) get no background, border, shadow or
+///   that isn't inner, a gradient stroke on round corners or not solid, a text with shadows
+///   or strokes) get no background, border, shadow or
 ///   blur; every shadow and a layer blur count even when hidden, as in Penpot.
 ///
 /// Deliberate differences: declarations without a value (Penpot writes a line of two spaces
@@ -84,6 +86,26 @@ enum InspectCSS {
             .color(Paint(color: hex, opacity: opacity, gradient: nil, image: nil)) ?? hex
     }
 
+    /// `cgc/svg-markup?`: Penpot's code draws the shape as SVG, not HTML and CSS.
+    static func isSVGMarkup(_ shape: Object, objects: [String: Object]) -> Bool {
+        Generator(objects: objects, format: .hex, server: nil).isSVGMarkup(shape)
+    }
+
+    /// `cgc/has-wrapper?`: a layout child with a transform goes in a wrapper of its box.
+    static func hasWrapper(_ shape: Object, objects: [String: Object]) -> Bool {
+        Generator(objects: objects, format: .hex, server: nil).hasWrapper(shape)
+    }
+
+    /// `ctl/any-layout?`: a board with a flex or grid layout.
+    static func isAnyLayout(_ shape: Object) -> Bool {
+        Generator(objects: [:], format: .hex, server: nil).isAnyLayout(shape)
+    }
+
+    /// `uc/gradient->css` for a gradient whose points are relative to a box of `size`.
+    static func gradient(_ gradient: Object, size: CGSize?) -> String {
+        Generator.gradient(gradient, size: size)
+    }
+
     /// `get-css-rule-humanized`: "Width", "Border radius".
     static func humanized(_ property: String) -> String {
         let text = property.components(separatedBy: "-").joined(separator: " ")
@@ -112,7 +134,7 @@ enum InspectCSS {
     /// The properties of a shape's rule, in order (`shape-css-properties`).
     static let shapeProperties = [
         "position", "left", "top", "width", "height", "transform", "background", "border",
-        "border-block-start-width", "border-inline-end-width", "border-block-end-width",
+        "border-image", "border-block-start-width", "border-inline-end-width", "border-block-end-width",
         "border-inline-start-width", "border-start-start-radius", "border-start-end-radius",
         "border-end-start-radius", "border-end-end-radius", "box-shadow", "filter",
         "backdrop-filter", "opacity", "overflow", "blend-mode",
@@ -307,12 +329,14 @@ private enum Raw {
     case tracks([Object])
 }
 
-/// `{:color :opacity :gradient :image}`.
+/// `{:color :opacity :gradient :image :size}`; `size` is the box a gradient's points are
+/// relative to (`uc/get-gradient-size`), a 1×1 box when absent.
 private struct Paint {
     var color: String?
     var opacity: Double?
     var gradient: Object?
     var image: Object?
+    var size: CGSize?
 }
 
 /// `get-stroke-data`: `{:color :style :width}`.
@@ -459,7 +483,17 @@ private struct Generator {
         let strokes = shape.objs("strokes")
         if type == "text", shadows > 0 || !strokes.isEmpty { return true }
         if (shape.arr("fills")?.count ?? 0) > 1 { return true }
-        return strokes.count > 1 || (strokes.count == 1 && strokes[0].str("strokeAlignment") != "inner")
+        if strokes.count > 1 || (strokes.count == 1 && strokes[0].str("strokeAlignment") != "inner") { return true }
+        return gradientBorderImageUnfit(shape)
+    }
+
+    /// `gradient-border-image-unfit?`: a gradient stroke `border-image` can't draw, since it
+    /// ignores the radius and the border's style.
+    private func gradientBorderImageUnfit(_ shape: Object) -> Bool {
+        guard let stroke = shape.objs("strokes").first, stroke.obj("strokeColorGradient") != nil else { return false }
+        return type(shape) == "circle"
+            || ["r1", "r2", "r3", "r4"].contains { (shape.num($0) ?? 0) > 0 }
+            || (stroke.str("strokeStyle") ?? "solid") != "solid"
     }
 
     /// `cgc/has-wrapper?`: a layout child with a transform goes in a wrapper of its box.
@@ -538,7 +572,10 @@ private struct Generator {
         case "padding-block-end": return paddingSide(shape, "p3")
         case "padding-inline-start": return paddingSide(shape, "p4")
         case "border":
-            return isSVGMarkup(shape) ? nil : Self.strokeData(shape.objs("strokes").first).map(Raw.stroke)
+            return border(shape).map(Raw.stroke)
+        case "border-image":
+            // `get-border-image`: CSS can't paint a gradient with `border`.
+            return border(shape).flatMap { $0.color.gradient == nil ? nil : .stroke($0) }
         case "border-style", "border-width", "border-color":
             return isSVGMarkup(shape) ? nil : Self.strokeData(shape).map(Raw.stroke)
         case "border-block-start-width": return sideWidth(shape, 0)
@@ -704,6 +741,19 @@ private struct Generator {
         return .numbers([value])
     }
 
+    /// `get-border`: the first stroke, its gradient relative to the shape's box.
+    private func border(_ shape: Object) -> Stroke? {
+        guard !isSVGMarkup(shape), var stroke = Self.strokeData(shape.objs("strokes").first) else { return nil }
+        stroke.color.size = Self.gradientSize(shape)
+        return stroke
+    }
+
+    /// `uc/get-gradient-size`: the size of the shape's `selrect`.
+    static func gradientSize(_ shape: Object) -> CGSize? {
+        guard let selrect = shape.obj("selrect") else { return nil }
+        return CGSize(width: selrect.num("width") ?? 0, height: selrect.num("height") ?? 0)
+    }
+
     /// `get-stroke-data`: nil for no stroke or a stroke of style none.
     static func strokeData(_ stroke: Object?) -> Stroke? {
         guard let stroke, stroke.str("strokeStyle") != "none" else { return nil }
@@ -743,7 +793,9 @@ private struct Generator {
         let fills = shape.objs("fills")
         guard (shape.arr("fills")?.count ?? 0) == 1, let fill = fills.first,
               !isSVGMarkup(shape), type(shape) != "group" else { return nil }
-        return .paint(Self.paint(fill))
+        var paint = Self.paint(fill)
+        paint.size = Self.gradientSize(shape)
+        return .paint(paint)
     }
 
     static func paint(_ fill: Object) -> Paint {
@@ -873,13 +925,14 @@ private struct Generator {
     // MARK: Formats (`style-css-formats/format-value`)
 
     private enum Formatter {
-        case position, size, color, border, borderStyle, borderWidth, borderColor
+        case position, size, color, border, borderImage, borderStyle, borderWidth, borderColor
         case sizeArray, stringOrSizeArray, tracks, shadows, blur
     }
 
     private static let formatters: [String: Formatter] = {
         var map: [String: Formatter] = ["left": .position, "top": .position, "background": .color,
-                                         "border": .border, "border-style": .borderStyle,
+                                         "border": .border, "border-image": .borderImage,
+                                         "border-style": .borderStyle,
                                          "border-color": .borderColor, "box-shadow": .shadows,
                                          "filter": .blur, "backdrop-filter": .blur,
                                          "grid-template-rows": .tracks, "grid-template-columns": .tracks]
@@ -908,8 +961,11 @@ private struct Generator {
         case (.color?, .paint(let paint)):
             return color(paint)
         case (.border?, .stroke(let stroke)):
-            return [stroke.width.map(InspectCSS.pixels) ?? "", stroke.style ?? "", color(stroke.color) ?? ""]
-                .joined(separator: " ")
+            // A gradient goes to `border-image`; the border stays transparent.
+            let paint = stroke.color.gradient == nil ? color(stroke.color) ?? "" : "transparent"
+            return [stroke.width.map(InspectCSS.pixels) ?? "", stroke.style ?? "", paint].joined(separator: " ")
+        case (.borderImage?, .stroke(let stroke)):
+            return "\(color(stroke.color) ?? "") 1"
         case (.borderStyle?, .stroke(let stroke)):
             return stroke.style
         case (.borderWidth?, .stroke(let stroke)):
@@ -980,7 +1036,7 @@ private struct Generator {
                                           ["color": "#FFFFFF", "opacity": opacity]]]
             return "\(Self.gradient(veil)), url(\(url)) no-repeat center center / cover"
         }
-        if let gradient = paint.gradient { return Self.gradient(gradient) }
+        if let gradient = paint.gradient { return Self.gradient(gradient, size: paint.size) }
         guard let hex = paint.color else { return nil }
         let opacity = paint.opacity ?? 1
         switch format {
@@ -995,16 +1051,64 @@ private struct Generator {
         }
     }
 
-    /// `uc/gradient->css`: always top to bottom or a circle, whatever the gradient's geometry.
-    static func gradient(_ gradient: Object) -> String {
-        let stops = gradient.objs("stops").map { stop -> String in
-            let (r, g, b) = rgb(stop.str("color") ?? "")
-            let opacity = stop.num("opacity").map(InspectCSS.js) ?? ""
-            return "rgba(\(r), \(g), \(b), \(opacity)) \(InspectCSS.js((stop.num("offset") ?? 0) * 100))%"
-        }.joined(separator: ",")
-        return gradient.str("type") == "linear"
-            ? "linear-gradient(to bottom, \(stops))"
-            : "radial-gradient(circle, \(stops))"
+    /// `uc/gradient->css`: the gradient's points are relative to a box of `size` (a 1×1 box
+    /// when nil). A linear gradient keeps its angle and where its stops fall on the CSS
+    /// gradient line; a radial one its centre and the size of its ellipse, turned to the
+    /// closest axis (CSS can't rotate it). Stops sorted by offset, as CSS needs them.
+    static func gradient(_ gradient: Object, size: CGSize? = nil) -> String {
+        let width = size?.width ?? 1, height = size?.height ?? 1
+        let linear = gradient.str("type") == "linear"
+        let line = linear ? linearGradientLine(gradient, width: width, height: height) : nil
+        let stops = gradient.objs("stops")
+            .enumerated()
+            .sorted { ($0.element.num("offset") ?? 0, $0.offset) < ($1.element.num("offset") ?? 0, $1.offset) }
+            .map { _, stop -> String in
+                let (r, g, b) = rgb(stop.str("color") ?? "")
+                let opacity = stop.num("opacity").map(InspectCSS.js) ?? ""
+                let offset = stop.num("offset") ?? 0
+                let place = line.map { $0.start + offset * ($0.end - $0.start) } ?? offset
+                return "rgba(\(r), \(g), \(b), \(opacity)) \(InspectCSS.js(InspectCSS.precision(place * 100, 2)))%"
+            }.joined(separator: ",")
+        if let line {
+            return "linear-gradient(\(InspectCSS.js(InspectCSS.precision(line.angle, 2)))deg, \(stops))"
+        }
+        let ellipse = radialGradientShape(gradient, width: width, height: height)
+        let pct = { (value: Double) in InspectCSS.js(InspectCSS.precision(value, 2)) + "%" }
+        return "radial-gradient(ellipse \(pct(ellipse.rx)) \(pct(ellipse.ry)) at \(pct(ellipse.cx)) \(pct(ellipse.cy)), \(stops))"
+    }
+
+    /// `linear-gradient-line`: the CSS angle in degrees and where the start and end points
+    /// fall on the CSS gradient line (0 and 1 are its ends). No points: top to bottom.
+    private static func linearGradientLine(_ gradient: Object, width: Double,
+                                           height: Double) -> (angle: Double, start: Double, end: Double) {
+        guard let sx = gradient.num("startX"), let sy = gradient.num("startY"),
+              let ex = gradient.num("endX"), let ey = gradient.num("endY") else { return (180, 0, 1) }
+        let dx = (ex - sx) * width, dy = (ey - sy) * height
+        if dx == 0 && dy == 0 { return (180, 0, 1) }
+        let angle = atan2(dx, -dy)
+        let ux = sin(angle), uy = -cos(angle)
+        let length = abs(width * ux) + abs(height * uy)
+        func place(_ x: Double, _ y: Double) -> Double {
+            0.5 + ((x * width - width / 2) * ux + (y * height - height / 2) * uy) / length
+        }
+        // `mod` takes the divisor's sign.
+        let degrees = angle * 180 / .pi
+        let modded = degrees - 360 * (degrees / 360).rounded(.down)
+        return (modded, place(sx, sy), place(ex, ey))
+    }
+
+    /// `radial-gradient-shape`: the ellipse's radii and centre in percent of the box. One
+    /// radius runs from the centre to the end point, the other across it, the gradient's
+    /// `width` (its absolute value) times as long and scaled by the box's proportion.
+    private static func radialGradientShape(_ gradient: Object, width: Double,
+                                            height: Double) -> (rx: Double, ry: Double, cx: Double, cy: Double) {
+        guard let sx = gradient.num("startX"), let sy = gradient.num("startY"),
+              let ex = gradient.num("endX"), let ey = gradient.num("endY") else { return (50, 50, 50, 50) }
+        let dx = (ex - sx) * width, dy = (ey - sy) * height
+        let radius = (dx * dx + dy * dy).squareRoot()
+        let across = radius * abs(gradient.num("width") ?? 1) * (width / height)
+        let (rx, ry) = abs(dx) > abs(dy) ? (radius, across) : (across, radius)
+        return (rx / width * 100, ry / height * 100, sx * 100, sy * 100)
     }
 
     /// `d/opacity-to-hex`: "ff" for 1.
@@ -1259,12 +1363,12 @@ private struct Generator {
                 ("textAlign", node.val("textAlign") ?? "start")]
     }
 
-    private static func textColor(_ data: Object) -> (color: String?, gradient: Bool) {
+    private static func textColor(_ shape: Object, _ data: Object) -> (color: String?, gradient: Bool) {
         let fill = data.objs("fills").first
         let color = fill?.str("fillColor") ?? data.str("fillColor")
         let opacity = fill?.num("fillOpacity") ?? data.num("fillOpacity")
         if let gradient = fill?.obj("fillColorGradient") ?? data.obj("fillColorGradient") {
-            return (Self.gradient(gradient), true)
+            return (Self.gradient(gradient, size: gradientSize(shape)), true)
         }
         guard let color, let opacity else { return (nil, false) }
         let (r, g, b) = rgb(color)
@@ -1273,7 +1377,7 @@ private struct Generator {
 
     /// `generate-text-styles` for a run, in Penpot's key order.
     private static func textStyles(_ shape: Object, _ data: Object) -> [(String, Any?)] {
-        let (color, gradient) = textColor(data)
+        let (color, gradient) = textColor(shape, data)
         var styles: [(String, Any?)] = [
             ("textDecoration", data.val("textDecoration")),
             ("textTransform", data.val("textTransform")),

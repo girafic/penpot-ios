@@ -144,6 +144,35 @@ enum PenpotSVG {
                 .document(ids: [id], bounds: rect, boards: [id: rect])
         }
 
+        /// Penpot's Code tab SVG of the shape `id` (`markup_svg.cljs`, `render/object-svg`): the
+        /// shape alone, children included, in an `<svg>` of what it paints on. Unlike the
+        /// renders, texts are SVG `<text>` from their stored `positionData`, as Penpot's
+        /// classic renderer exports them (HTML only where Penpot never measured the text), and
+        /// nothing is laid out again. Nil for a hidden shape or one without a size.
+        func markup(of id: String) -> String? {
+            guard let shape = objects[id], !shape.flag("hidden"), Writer.isValid(shape) else { return nil }
+            let bounds = Writer.markupBounds(shape, objects: objects)
+            guard bounds.width > 0, bounds.height > 0 else { return nil }
+            return Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID,
+                          codeMarkup: true)
+                .svgElement(id: id, bounds: bounds)
+        }
+
+        /// The fonts the texts of `ids` and their subtrees use, as CSS: `@font-face` rules for
+        /// Penpot's own and the team's fonts, and the URLs of Google fonts' stylesheets
+        /// (`/internal/gfonts/css`), which the caller fetches (Penpot's `fetch-font-css`).
+        func fonts(of ids: [String]) -> (css: String, googleStylesheets: [URL]) {
+            let writer = Writer(objects: objects, server: server, customFonts: customFonts, shareID: shareID)
+            var seen = Set<String>()
+            func walk(_ id: String) {
+                guard seen.insert(id).inserted, let shape = objects[id] else { return }
+                if shape.string("type") == "text" { writer.registerFonts(of: shape) }
+                for child in shape.array("shapes") as? [String] ?? [] { walk(child) }
+            }
+            ids.forEach(walk)
+            return writer.fontCSS()
+        }
+
         /// The prototype player's layers of a board: `scroll-<id>` is the board without its
         /// shapes fixed when scrolling, `fixed-<id>` those shapes alone (transparent around
         /// them, on the board's rect). Penpot's viewer draws the fixed ones in a layer that
@@ -456,6 +485,8 @@ private final class Writer {
     private var googleFonts: [String: Set<String>] = [:]
     /// The nearest imported-SVG root, which scopes `<style>` elements inside it.
     private var svgRootStack: [String] = []
+    /// Markup for Penpot's Code tab, not a render: texts with `positionData` as SVG text.
+    private let codeMarkup: Bool
 
     /// How far each measured shape moved from its stored position (``PenpotSVG/Page/layout(measured:board:)``).
     private let moves: [String: CGPoint]
@@ -463,7 +494,8 @@ private final class Writer {
     private var currentMove = CGPoint.zero
 
     init(objects: [String: JSON], server: URL, customFonts: [FontVariant], shareID: String? = nil,
-         documentBoard: String? = nil, tracksBackdrop: Bool = false, layout: [String: CGRect] = [:]) {
+         documentBoard: String? = nil, tracksBackdrop: Bool = false, layout: [String: CGRect] = [:],
+         codeMarkup: Bool = false) {
         var objects = objects
         var moves: [String: CGPoint] = [:]
         for (id, measured) in layout {
@@ -487,6 +519,7 @@ private final class Writer {
         self.shareID = shareID
         self.documentBoard = documentBoard
         self.tracksBackdrop = tracksBackdrop
+        self.codeMarkup = codeMarkup
     }
 
     private func nextRID() -> String {
@@ -519,6 +552,56 @@ private final class Writer {
             """
         let html = "<!doctype html><html><head>\(head())</head><body>\(svg)</body></html>"
         return PenpotSVG.Drawing(html: html, origin: bounds.origin, size: bounds.size, boards: boards)
+    }
+
+    /// The shape `id` alone as Penpot's `object-svg` writes it: an `<svg>` showing `bounds`.
+    func svgElement(id: String, bounds: CGRect) -> String {
+        "<svg id=\"screenshot-\(escape(id))\" viewBox=\"\(num(bounds.minX)) \(num(bounds.minY)) \(num(bounds.width)) \(num(bounds.height))\" "
+            + "width=\"\(num(bounds.width))\" height=\"\(num(bounds.height))\" version=\"1.1\" "
+            + "xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" fill=\"none\">"
+            + render(id) + "</svg>"
+    }
+
+    /// What `object-svg` shows of a shape (`gsb/get-object-bounds`): what it paints on, and
+    /// for a board that doesn't clip, its children too.
+    static func markupBounds(_ shape: JSON, objects: [String: JSON]) -> CGRect {
+        var box = visualBounds(shape, objects: objects)
+        if shape.string("type") == "frame", shape["showContent"] as? Bool == true {
+            for child in (shape.array("shapes") as? [String] ?? []).compactMap({ objects[$0] })
+            where !child.flag("hidden") && isValid(child) {
+                box = box.union(markupBounds(child, objects: objects))
+            }
+        }
+        return box
+    }
+
+    /// Registers the fonts a text's runs use (``registerFont(fontID:family:variantID:weight:style:)``).
+    func registerFonts(of shape: JSON) {
+        for set in shape.object("content")?.objects("children") ?? [] {
+            for paragraph in set.objects("children") {
+                for leaf in paragraph.objects("children") {
+                    // A run without its own font takes its paragraph's, as ``span(_:paragraph:growType:)``.
+                    func value(_ key: String) -> String? {
+                        leaf.string(key) ?? leaf.number(key).map(num) ?? paragraph.string(key) ?? paragraph.number(key).map(num)
+                    }
+                    registerFont(fontID: value("fontId") ?? "sourcesanspro", family: value("fontFamily") ?? "sourcesanspro",
+                                 variantID: value("fontVariantId") ?? "regular", weight: value("fontWeight") ?? "400",
+                                 style: value("fontStyle") ?? "normal")
+                }
+            }
+        }
+    }
+
+    /// The fonts registered so far: `@font-face` rules, one per line, and the Google fonts'
+    /// stylesheet URLs.
+    func fontCSS() -> (css: String, googleStylesheets: [URL]) {
+        let urls = googleFonts.sorted(by: { $0.key < $1.key }).compactMap { family, variants -> URL? in
+            let familyParam = family.replacingOccurrences(of: " ", with: "+")
+            let query = "\(familyParam):\(variants.sorted().joined(separator: ","))"
+                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? familyParam
+            return URL(string: "\(base)/internal/gfonts/css?family=\(query)&display=block")
+        }
+        return (fontFaces.sorted().joined(separator: "\n"), urls)
     }
 
     /// `text` alone in one font, centred in `box`: a typography's sample.
@@ -1268,6 +1351,7 @@ private final class Writer {
     /// Text from its content tree as HTML in a `foreignObject`, like Penpot's editor
     /// (`fo_text.cljs`, `text/styles.cljs`), so WebKit lays it out with the real fonts.
     private func text(_ shape: JSON, stripEffects: Bool) -> String {
+        if codeMarkup, !shape.objects("positionData").isEmpty { return svgText(shape, stripEffects: stripEffects) }
         guard let id = shape.string("id"), let content = shape.object("content") else { return "" }
         let rid = nextRID()
         let rect = Self.selrect(shape)
@@ -1280,6 +1364,42 @@ private final class Writer {
         return "<g id=\"shape-\(id)\"\(Self.wrapperStyle(shape))><defs>\(filters.defs)</defs>"
             + "<g class=\"text-container\"\(Self.transformAttribute(shape))\(filterAttribute)>"
             + (filters.all == nil ? Self.shadowed(object, filters: filters) : object)
+            + "</g></g>"
+    }
+
+    /// A text as Penpot's classic renderer exports it (`svg_text.cljs`): a `<text>` per entry
+    /// of its stored `positionData`, stretched to the measured width, each with its fills.
+    private func svgText(_ shape: JSON, stripEffects: Bool) -> String {
+        guard let id = shape.string("id") else { return "" }
+        let rid = nextRID()
+        let rect = Self.selrect(shape)
+        let filters = stripEffects ? Filters() : self.filters(shape, rid: rid)
+        var defs = ""
+        var texts = ""
+        for (index, data) in shape.objects("positionData").enumerated() {
+            let paint = fillPaint(["type": "text", "fills": data["fills"] ?? []], rid: "\(rid)-\(index)",
+                                  box: rect, patternTransform: nil)
+            defs += paint.defs
+            func value(_ key: String) -> String? { data.string(key) ?? data.number(key).map(num) }
+            let width = data.number("width") ?? 0
+            let x = (data.number("x") ?? 0) + (data.string("direction") == "rtl" ? width : 0)
+            var style = ""
+            for (property, key) in [("font-family", "fontFamily"), ("font-size", "fontSize"), ("font-weight", "fontWeight"),
+                                    ("text-transform", "textTransform"), ("text-decoration", "textDecoration"),
+                                    ("letter-spacing", "letterSpacing"), ("font-style", "fontStyle"),
+                                    ("direction", "direction")] {
+                if let value = value(key) { style += "\(property):\(escape(value));" }
+            }
+            style += "white-space:pre;" + paint.style
+            texts += "<text x=\"\(num(x))\" y=\"\(num(data.number("y") ?? 0))\" dominant-baseline=\"ideographic\" "
+                + "textLength=\"\(num(width))\" lengthAdjust=\"spacingAndGlyphs\" style=\"\(style)\">"
+                + escape(data.string("text") ?? "") + "</text>"
+        }
+        let filterAttribute = filters.all.map { " filter=\"url(#\($0))\"" } ?? ""
+        let body = "<defs>\(defs)</defs>\(texts)"
+        return "<g id=\"shape-\(id)\"\(Self.wrapperStyle(shape))><defs>\(filters.defs)</defs>"
+            + "<g class=\"text-container\"\(Self.transformAttribute(shape))\(filterAttribute)>"
+            + (filters.all == nil ? Self.shadowed(body, filters: filters) : body)
             + "</g></g>"
     }
 
