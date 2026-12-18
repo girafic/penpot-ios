@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// A board-export output format, mapped to the exporter's `~:type` enum
 /// (`png/jpeg/webp/svg/pdf` — verified in the exporter's renderer).
-enum BoardExportFormat: String, CaseIterable, Identifiable {
+enum BoardExportFormat: String, CaseIterable, Identifiable, Sendable {
     case png, jpeg, webp, svg, pdf
 
     var id: String { rawValue }

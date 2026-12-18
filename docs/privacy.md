@@ -5,7 +5,7 @@ permalink: /privacy/
 
 # Privacy Policy
 
-**Viewer for Penpot** for iPhone and Android. Last updated: 2 December 2026.
+**Viewer for Penpot** for iPhone and Android. Last updated: 18 December 2026.
 [Deutsche Fassung]({{ '/de/datenschutz/' | relative_url }})
 
 ## Summary
@@ -75,6 +75,11 @@ your team uploaded come from your Penpot server.
   them without a connection: their outline and pages, with every shape, text and layer
   name, and their rendered boards. They are kept for the account that saved them, in the
   app's own storage, which the system does not empty, and are left out of device backups.
+- **iOS search and Shortcuts (iPhone):** the names of your teams' recently changed files
+  and of the files you opened, with their project and team, so that iOS search
+  (Spotlight) finds them and Shortcuts can offer them. They stay on your device, in the
+  system's search index and the app's own storage. You can turn search off for the app
+  in its Siri and Search settings in iOS Settings.
 
 None of this leaves your device, except what the app sends to your Penpot server to do
 what you ask. On Android, none of the app's data goes into backups or moves to a new
@@ -89,6 +94,7 @@ which fill in the login form next time:
 - your recent searches;
 - all caches;
 - the files it made available offline;
+- its files in iOS search and Shortcuts;
 - the cookies and website data of the screens that show Penpot's web app.
 
 Your other accounts stay signed in. If the server ends your session, you are logged out too. The caches then stay, so they

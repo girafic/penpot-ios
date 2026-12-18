@@ -5,7 +5,7 @@ permalink: /de/datenschutz/
 
 # Datenschutzerklärung
 
-**Viewer for Penpot** für iPhone und Android. Stand: 2. Dezember 2026.
+**Viewer for Penpot** für iPhone und Android. Stand: 18. Dezember 2026.
 [English version]({{ '/privacy/' | relative_url }})
 
 ## Kurzfassung
@@ -81,6 +81,11 @@ Penpot-Server.
   und Ebenennamen sowie ihre gerenderten Zeichenflächen. Sie gehören zu dem Konto, das sie
   gespeichert hat, liegen im eigenen Speicher der App, den das System nicht leert, und sind
   von Geräte-Backups ausgenommen.
+- **iOS-Suche und Kurzbefehle (iPhone):** die Namen der zuletzt geänderten Dateien Ihrer
+  Teams und der Dateien, die Sie geöffnet haben, mit Projekt und Team, damit die iOS-Suche
+  (Spotlight) sie findet und Kurzbefehle sie anbieten können. Sie bleiben auf Ihrem Gerät,
+  im Suchindex des Systems und im eigenen Speicher der App. Die Suche schalten Sie für die
+  App in deren Einstellungen für Siri und Suche in den iOS-Einstellungen aus.
 
 Nichts davon verlässt Ihr Gerät, außer dem, was die App an Ihren Penpot-Server sendet, um
 auszuführen, was Sie verlangen. Unter Android gelangen die Daten der App auch nicht in
@@ -95,6 +100,7 @@ beim nächsten Mal das Anmeldeformular ausfüllen:
 - Ihre letzten Suchen;
 - den gesamten Zwischenspeicher;
 - die Dateien, die es offline verfügbar gemacht hat;
+- seine Dateien in der iOS-Suche und in Kurzbefehlen;
 - die Cookies und Website-Daten der Ansichten, die Penpots Web-App zeigen.
 
 Ihre anderen Konten bleiben angemeldet. Beendet der Server Ihre Sitzung, werden Sie ebenfalls abgemeldet. Der Zwischenspeicher

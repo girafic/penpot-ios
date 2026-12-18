@@ -291,6 +291,11 @@ struct TeamsView: View {
             // Online: the copies kept offline catch up (a 304 each when unchanged).
             OfflineFiles.shared.refresh(client: client, accountID: appState.accountID,
                                         profileID: appState.profile?.id)
+            // iOS search and Shortcuts: the teams' recent files (at most every 30 minutes).
+            if let accountID = appState.accountID {
+                let teams = teams
+                Task { await FileDirectory.shared.refresh(client: client, accountID: accountID, teams: teams) }
+            }
             if let first = teams.first {
                 await appState.resolveProfileIfNeeded(teamID: first.id)
             }

@@ -50,7 +50,8 @@ asset-catalog JSON are deliberately excluded as noise.
   `RemoteImageLoader`, `JSONCoding`, `FileOutlineCache` (ETag-revalidated outlines),
   `BoardPreviewRenderer` (render queue and disk cache; the exporter is its fallback),
   `PenpotNotifications` (Penpot's websocket, below), `OfflineStore` and `NetworkStatus`
-  (files kept offline, below).
+  (files kept offline, below), `FileDirectory` (the files iOS search and Shortcuts offer,
+  below).
 - **Models/** — Codable Penpot API models (`Profile`, `Team`, `PenpotFile`, `Board`,
   `CommentThread`, `AccountSettings`, …). `PinMath` for board↔pin geometry. `FileAssets`:
   a file's library and design tokens (`TokenLibrary`, `TokenResolver`). `PenpotLink`:
@@ -123,6 +124,19 @@ asset-catalog JSON are deliberately excluded as noise.
   request fails as without a connection, which the Simulator (the Mac's network) can't
   otherwise show. Entry points: a file's context menu, File info's switch, Dashboard →
   Offline, and the dashboard itself when the server can't be reached.
+- **iOS search and Shortcuts** (`FileDirectory`, `Spotlight`, `App/Shortcuts.swift`): the
+  files each account knows, each team's recent files (`get-team-recent-files`, the ten
+  last changed per project) read with its projects when the dashboard loads (at most
+  every 30 minutes), and the files opened in the app (the last 50 beyond those). They
+  are kept in Application Support (`FileDirectory/<account id>.json`, out of backups)
+  and in Spotlight, an item per file (`<account id>/<file id>`, the account as its
+  domain); a tap opens it with that account (`AppState.openKnownFile`,
+  `open(_:accountID:)`). App Intents: `OpenFileIntent` (opens the app), `ExportBoardIntent`
+  (Penpot's exporter, hands the file to the shortcut; its boards depend on the file,
+  `@IntentParameterDependency`), with `FileEntity`/`BoardEntity`. Shortcuts run without
+  the app's screens: another account's requests carry its token by hand
+  (`ShortcutClient`). The user's own Log Out and removing an account forget both; a file
+  the server says is gone leaves them.
 - **ShareExtension/** — "Share → Viewer" (`ViewerShare` target,
   `io.github.girafic.viewerforpenpot.share`): the first Penpot link among what another app
   shares (a URL, or text with one) goes to the app as `viewerforpenpot://open?url=`. A
@@ -164,7 +178,9 @@ Every screen is built from `Sources/Common`; there is no `List` or `Form` left i
 Feather icons scaled to 2/3. Icons Penpot lacks are drawn in that style in
 `Scripts/penpot-icons-extra/`. A `Picker` or `Toggle` inside a `Menu` would draw Apple's
 checkmark, so menus use `PenpotMenuChoices` with Penpot's `tick`. `.searchable`'s glyphs
-and the back chevron are swapped via UIKit appearance in `PenpotApp`.
+and the back chevron are swapped via UIKit appearance in `PenpotApp`. The one SF Symbol
+is outside the app: an App Shortcut's tile in Shortcuts and Spotlight, whose iOS 17 API
+takes only a system image name (`ViewerShortcuts`).
 
 Verified against Penpot's own live CSS and `penpot/penpot@develop`, so change these only
 with equal evidence:
@@ -449,8 +465,16 @@ with equal evidence:
   are `InspectCSS`, a port of `util/code_gen/style_css*.cljs` from `upstream/develop`
   (the local `~/DEV/penpot` checkout is a fork branch with extra motion code): CSS
   property names and some titles stay English, as in Penpot. Distances are measured to
-  the board (Penpot measures to the hovered shape; touch has no hover). Selection
-  `--color-accent-tertiary`, distances `$pink-400` `#FF6FE0`, 11 px labels.
+  the board, or, as Penpot measures to the hovered shape (`measurements.cljs`,
+  `calculate-distance-lines`), to the shape a **touch and hold** picks (0.35 s): sliding
+  on measures to the shapes under the finger, the last one stays until the selection
+  changes (`InspectOverlay.distances(from:to:)`, the target's box and size in the
+  distance color). One `DragGesture(minimumDistance: 0)` tells tap, hold and slide apart:
+  a `LongPressGesture` sequenced before a drag learns where the finger is only once it
+  moves. A hint names the gesture the first three times a layer is picked, *over* the
+  board (an inset above it moved the board when it went, and put another layer under a
+  measuring finger). Selection `--color-accent-tertiary`, distances `$pink-400`
+  `#FF6FE0`, 11 px labels.
   Penpot's layer sidebar (`inspect/left_sidebar.cljs`, rows of `layer_item.cljs`) is the
   panel's first tab, `InspectLayerList`: the board, then children topmost first
   (`shapes` reversed), all expanded until collapsed (the view mode's default), hidden
@@ -699,7 +723,10 @@ All 34 languages of Penpot's `supported-locales` are in `Sources/Localizable.xcs
 `PenpotLanguage.all` maps Penpot codes to catalog codes; the catalog code must equal the
 `.lproj` name (`ja`, `nb`, `zh-Hans`), not a region code. Arabic, Hebrew and Persian
 switch to right-to-left through `AppSettings.layoutDirection`. Info.plist texts (purpose
-strings) are translated separately in `Sources/InfoPlist.xcstrings`.
+strings) are translated separately in `Sources/InfoPlist.xcstrings`, the phrases Siri
+knows the App Shortcuts by in `Sources/AppShortcuts.xcstrings` (each with
+`${applicationName}`); the intents' titles, parameters and summaries (`Open ${file}`)
+are in the app's catalog.
 
 - **Terminology follows Penpot's own `.po` files** (`penpot/penpot@develop`
   `frontend/translations/`). Where Penpot has the same English text, use its translation.
@@ -749,13 +776,14 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 300 tests across 27 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 311 tests across 28 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
-PDFs, the file's search index, files kept offline, a version against the file now, and a
-WebKit SVG→PDF probe). No UI
+PDFs, the file's search index, files kept offline, a version against the file now,
+Inspect's distances between two shapes, the files for iOS search, and a WebKit SVG→PDF
+probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

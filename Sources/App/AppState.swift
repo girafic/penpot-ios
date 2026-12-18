@@ -28,6 +28,13 @@ final class AppState {
     /// Every account the app knows, signed in or not, in the order they were added.
     private(set) var accounts: [StoredAccount] = []
 
+    /// The app's state, for what Shortcuts runs in the app (``OpenFileIntent``).
+    private(set) static weak var current: AppState?
+
+    init() {
+        Self.current = self
+    }
+
     /// Attempts to restore the active account's session on launch, or after a switch.
     func bootstrap() async {
         accounts = SessionStore.accounts
@@ -142,12 +149,16 @@ final class AppState {
     /// (``SharedLinkView``), over whatever is on screen.
     var sharedLink: PenpotLink?
 
-    /// Opens a Penpot link with the account it belongs to: the active one when it is on the
-    /// link's server, else another one there (signed in, preferably), switched to.
-    func open(_ link: PenpotLink) async {
+    /// Opens a Penpot link with the account it belongs to: `accountID` when that one is on
+    /// the link's server (a file iOS search or Shortcuts picked), else the active one when it
+    /// is there, else another one there (signed in, preferably), switched to.
+    func open(_ link: PenpotLink, accountID preferred: String? = nil) async {
         // Also before `bootstrap()` has run: a link can be what launched the app.
         let onServer = SessionStore.accounts.filter { StoredAccount.sameServer($0.server, link.server) }
-        if link.shareID != nil {
+        if link.shareID == nil, let preferred, onServer.contains(where: { $0.id == preferred }) {
+            pendingLink = link
+            if preferred != SessionStore.activeAccountID { await switchAccount(to: preferred) }
+        } else if link.shareID != nil {
             await openShareLink(link, accounts: onServer)
         } else if onServer.contains(where: { $0.id == SessionStore.activeAccountID }) {
             pendingLink = link
@@ -157,6 +168,18 @@ final class AppState {
         } else {
             unopenableLink = link
         }
+    }
+
+    /// A file of ``FileDirectory``, which iOS search and Shortcuts offer: opened with the
+    /// account it was found with.
+    func openKnownFile(accountID: String, fileID: String) async {
+        guard let account = SessionStore.accounts.first(where: { $0.id == accountID }) else { return }
+        let known = await FileDirectory.shared.file(accountID: accountID, fileID: fileID)
+        var query = "file-id=\(fileID)"
+        if let teamID = known?.teamID { query = "team-id=\(teamID)&" + query }
+        guard let url = URL(string: "\(account.server.absoluteString)/#/workspace?\(query)"),
+              let link = PenpotLink(url: url) else { return }
+        await open(link, accountID: accountID)
     }
 
     /// A share link plays for anyone who has it, while the file itself opens only for its
@@ -217,6 +240,7 @@ final class AppState {
             Task { await client.logout(token: token) }
         }
         SessionStore.remove(id)
+        Task { await FileDirectory.shared.forget(accountID: id) }
         Self.deleteLocalData()
         accounts = SessionStore.accounts
     }
@@ -301,6 +325,7 @@ final class AppState {
             if let leaving {
                 SessionStore.remove(leaving.id)
                 OfflineFiles.shared.forget(accountID: leaving.id)
+                Task { await FileDirectory.shared.forget(accountID: leaving.id) }
             }
             Self.deleteLocalData()
         } else {
@@ -322,7 +347,8 @@ final class AppState {
     }
 
     /// Everything the app keeps about an account besides the session (its files kept
-    /// offline go in ``logout(deletingLocalData:)``, the other accounts' stay):
+    /// offline and its files in iOS search go in ``logout(deletingLocalData:)``, the other
+    /// accounts' stay):
     /// - rendered boards;
     /// - file outlines;
     /// - images;

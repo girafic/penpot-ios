@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 
 @main
@@ -101,6 +102,12 @@ struct RootView: View {
             .onOpenURL { url in
                 guard let link = PenpotLink(appURL: url) ?? PenpotLink(url: url) else { return }
                 Task { await appState.open(link) }
+            }
+            // A file picked in iOS search (``Spotlight``), with the account it was found with.
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                      let item = Spotlight.parse(identifier) else { return }
+                Task { await appState.openKnownFile(accountID: item.accountID, fileID: item.fileID) }
             }
             .alert(Text("No account on \(appState.unopenableLink?.serverLabel ?? "")"),
                    isPresented: unopenableAlert, presenting: appState.unopenableLink) { link in

@@ -514,6 +514,14 @@ struct FileViewerView: View {
                 }
             }
             isOffline = false
+            // iOS search and Shortcuts know it from now on (``FileDirectory``).
+            if let accountID = appState.accountID {
+                let name = fileName, teamID = teamID, projectID = file.projectId ?? loadedProjectID
+                Task {
+                    await FileDirectory.shared.noteOpened(client: client, accountID: accountID, fileID: file.id,
+                                                          name: name, teamID: teamID, projectID: projectID)
+                }
+            }
             // A copy kept offline catches up (a 304 when unchanged).
             if !offlineRefreshed {
                 offlineRefreshed = true
@@ -536,6 +544,11 @@ struct FileViewerView: View {
                 // permission" page when the file exists (`get-file-info`).
                 if (error as? PenpotError)?.serverErrorCode == "object-not-found", !hasAnyContent {
                     noAccess = (try? await client.fileExists(id: file.id)) ?? false
+                    // Gone or not readable: iOS search no longer offers it.
+                    if let accountID = appState.accountID {
+                        let fileID = file.id
+                        Task { await FileDirectory.shared.remove(accountID: accountID, fileID: fileID) }
+                    }
                 }
             }
         }

@@ -7,7 +7,8 @@ import UIKit
 /// The board shows its thumbnail at once and is replaced by its vector PDF from the
 /// exporter as soon as that arrives, so text stays sharp when zoomed in.
 ///
-/// Its Inspect mode is Penpot's (``InspectPanel``): a tap picks the shape under the finger.
+/// Its Inspect mode is Penpot's (``InspectPanel``): a tap picks the shape under the finger;
+/// a touch and hold measures from it to the shape under the finger, Penpot's hover.
 /// On a wide screen (the iPhone Duo's inner one, landscape) the page's other boards are a
 /// column beside the board, and the inspect panel sits on the right instead of below.
 struct BoardDetailView: View {
@@ -40,6 +41,23 @@ struct BoardDetailView: View {
     @State private var inspecting = false
     @State private var inspectBoard: InspectBoard?
     @State private var inspectSelection = ""
+    /// The shape the selection is measured against, Penpot's hovered one: picked by a
+    /// touch and hold, kept after the finger lifts until the selection changes.
+    @State private var measureTargetID: String?
+    @State private var inspectTouch: InspectTouch?
+    @State private var showMeasureHint = false
+    /// How often the measuring hint showed; it stops after three, or once someone measured.
+    @AppStorage("inspect.measureHints") private var measureHints = 0
+
+    /// A finger on the board in the Inspect mode, from touch-down to lift.
+    private struct InspectTouch {
+        let start: CGPoint
+        /// Moved too far to be a tap or a hold before the hold began.
+        var moved = false
+        var measuring = false
+    }
+    private static let measureHold: Duration = .milliseconds(350)
+    private static let tapSlop: CGFloat = 10
 
     @State private var threads: [CommentThread] = []
     @State private var profiles: [String: Profile] = [:]
@@ -238,6 +256,13 @@ struct BoardDetailView: View {
                     .background(.thinMaterial)
             }
         }
+        .onChange(of: inspectSelection) { _, selection in
+            measureTargetID = nil
+            if inspecting, selection != current.id { offerMeasureHint() }
+        }
+        .onChange(of: inspecting) { _, isOn in
+            if !isOn { measureTargetID = nil; showMeasureHint = false }
+        }
         .task { await load() }
         .onAppear {
             guard let inspectShapeID, !openedInspect else { return }
@@ -299,10 +324,25 @@ struct BoardDetailView: View {
                     .gesture(zoomAndPan, including: addMode || inspecting ? .subviews : .all)
                 if inspecting, let inspectBoard {
                     InspectOverlay(board: inspectBoard, selectedID: inspectSelection,
+                                   targetID: measureTargetID,
                                    transform: canvasTransform(fitted: fitted, in: geo.size))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) {
+                // Over the board, not above it: a board moving when the hint goes would put
+                // another layer under a finger that is measuring.
+                if showMeasureHint && inspecting {
+                    Text("Touch and hold another layer to measure the distance to it")
+                        .font(.workSans(.footnote))
+                        .multilineTextAlignment(.center)
+                        .padding(8)
+                        .frame(maxWidth: .infinity)
+                        .background(.thinMaterial)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if isLoadingVector {
                     PencilLoaderView()
@@ -445,15 +485,80 @@ struct BoardDetailView: View {
         .gesture(inspectGesture(fitted: fitted), including: inspecting ? .all : .subviews)
     }
 
-    /// Inspect: a tap picks the innermost shape under it (``InspectBoard/shape(at:)``).
+    /// Inspect: a tap picks the innermost shape under it (``InspectBoard/shape(at:)``), as a
+    /// click does in Penpot. A touch and hold measures from the selection to the shape under
+    /// the finger, Penpot's hover, and sliding on measures to the shapes it passes; the last
+    /// one stays measured after the finger lifts. One drag gesture tells them apart, so the
+    /// hold can start where the finger is: a sequenced `LongPressGesture` learns the place
+    /// only once the finger moves.
     private func inspectGesture(fitted: CGSize) -> some Gesture {
-        SpatialTapGesture(coordinateSpace: .local).onEnded { value in
-            guard let inspectBoard, fitted.width > 0, fitted.height > 0 else { return }
-            let rect = current.selrect
-            let point = CGPoint(x: rect.x + value.location.x / fitted.width * rect.width,
-                                y: rect.y + value.location.y / fitted.height * rect.height)
-            inspectSelection = inspectBoard.shape(at: point) ?? current.id
-            UISelectionFeedbackGenerator().selectionChanged()
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { value in
+                // A touch whose end never arrived (a cancelled gesture) has another start.
+                if inspectTouch?.start != value.startLocation {
+                    inspectTouch = InspectTouch(start: value.startLocation)
+                    let start = value.startLocation
+                    Task { @MainActor in
+                        try? await Task.sleep(for: Self.measureHold)
+                        guard let touch = inspectTouch, touch.start == start,
+                              !touch.moved, !touch.measuring else { return }
+                        inspectTouch?.measuring = true
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        measure(at: start, fitted: fitted)
+                    }
+                }
+                guard let touch = inspectTouch else { return }
+                if touch.measuring {
+                    measure(at: value.location, fitted: fitted)
+                } else if !touch.moved,
+                          hypot(value.translation.width, value.translation.height) > Self.tapSlop {
+                    inspectTouch?.moved = true
+                }
+            }
+            .onEnded { value in
+                defer { inspectTouch = nil }
+                guard let touch = inspectTouch, !touch.measuring, !touch.moved,
+                      let point = canvasPoint(value.location, fitted: fitted) else { return }
+                let picked = inspectBoard?.shape(at: point) ?? current.id
+                if picked == inspectSelection { measureTargetID = nil }
+                inspectSelection = picked
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
+    }
+
+    /// Measures against the shape at `location`; the selection itself or the board measure
+    /// against the board, as without a hovered shape.
+    private func measure(at location: CGPoint, fitted: CGSize) {
+        guard let inspectBoard, let point = canvasPoint(location, fitted: fitted) else { return }
+        let picked = inspectBoard.shape(at: point)
+        let target = picked == inspectSelection || picked == current.id ? nil : picked
+        guard target != measureTargetID else { return }
+        measureTargetID = target
+        if target != nil {
+            measureHints = Self.measureHintLimit
+            withAnimation { showMeasureHint = false }
+        }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    /// A point on the fitted board in canvas coordinates.
+    private func canvasPoint(_ location: CGPoint, fitted: CGSize) -> CGPoint? {
+        guard fitted.width > 0, fitted.height > 0 else { return nil }
+        let rect = current.selrect
+        return CGPoint(x: rect.x + location.x / fitted.width * rect.width,
+                       y: rect.y + location.y / fitted.height * rect.height)
+    }
+
+    private static let measureHintLimit = 3
+
+    /// Says how to measure when a layer is picked, the first three times, until someone did.
+    private func offerMeasureHint() {
+        guard measureHints < Self.measureHintLimit, !showMeasureHint, !addMode, !showMoveHint else { return }
+        measureHints += 1
+        withAnimation { showMeasureHint = true }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation { showMeasureHint = false }
         }
     }
 
