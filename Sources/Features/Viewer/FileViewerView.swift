@@ -497,9 +497,9 @@ struct FileViewerView: View {
 
         do {
             async let thumbsTask = client.objectThumbnails(fileID: file.id)
-            // An outline cached before the library, name and project were kept has none of
-            // them: load the file anew once.
-            let etag = cached?.outline.assets == nil || cached?.outline.name == nil ? nil : cached?.etag
+            // An outline cached before the library, name, project or the components'
+            // annotations were kept lacks them: load the file anew once.
+            let etag = cached?.outline.isCurrent == true ? cached?.etag : nil
             switch try await client.fileOutline(id: file.id, ifNoneMatch: etag) {
             case .notModified:
                 break

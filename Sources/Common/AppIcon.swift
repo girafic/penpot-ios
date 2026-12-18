@@ -21,6 +21,8 @@ enum AppIcon {
          component, swatches, typography, tokens, offline, noConnection,
          // A password field's eye: show what was typed, hide it again.
          shown, hide,
+         // Remove a row (Inspect's exports), beside `add`.
+         remove,
          // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
          flexHorizontal, flexVertical, flexGrid, variant, componentCopy, rectangle,
          ellipse, path, mask, group, booleanDifference, booleanExclude,
@@ -74,6 +76,7 @@ enum AppIcon {
         case .tokens:       "ic-tokens"
         case .shown:        "ic-shown"
         case .hide:         "ic-hide"
+        case .remove:       "ic-remove"
         // penpot-icons-extra
         case .notifications: "ic-bell"
         case .key:          "ic-key"

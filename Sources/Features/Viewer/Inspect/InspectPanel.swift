@@ -12,10 +12,31 @@ import UIKit
 /// Penpot's layers sidebar (left of the board there) is the first tab here
 /// (``InspectLayerList``); the path above the tabs selects a shape's parents too. Either
 /// is the way to a group, which is never under a finger by itself.
+///
+/// Below the panels, as in Penpot: the component's annotation, and the shape's exports
+/// (`inspect/exports.cljs`), run by Penpot's exporter.
 struct InspectPanel: View {
     let board: InspectBoard
     @Binding var selectedID: String
+    /// Where the shape is, for its exports; none, no export section.
+    var exportTarget: ExportTarget? = nil
     let onClose: () -> Void
+
+    struct ExportTarget {
+        let fileID: String
+        let pageID: String
+        let teamID: String?
+    }
+
+    @Environment(AppState.self) private var appState
+    /// The components' annotations, read once per file from the outlines the app keeps.
+    @State private var annotations: ComponentAnnotations?
+    /// The exports edited here, by shape, as Penpot keeps them while the view mode is open
+    /// (`inspect-exports-cache`); a shape not edited shows its own.
+    @State private var exportsByShape: [String: [PenpotClient.ShapeExport]] = [:]
+    @State private var isExporting = false
+    @State private var exportedDocument: ExportedDocument?
+    @State private var exportError: String?
 
     @State private var tab: Tab = .info
     /// The layer list's collapsed shapes, kept while another tab is open.
@@ -75,6 +96,17 @@ struct InspectPanel: View {
             }
         }
         .background(Color.penpotPage)
+        .task(id: exportTarget?.fileID) {
+            guard let fileID = exportTarget?.fileID, let server = appState.client?.baseURL else { return }
+            annotations = ComponentAnnotations(fileID: fileID, server: server)
+        }
+        .fileExportPresentation(isExporting: $isExporting, document: $exportedDocument)
+        .alert("Something went wrong", isPresented: Binding(get: { exportError != nil },
+                                                            set: { if !$0 { exportError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(exportError ?? "")
+        }
         .overlay(alignment: .bottom) {
             if showsCopied {
                 Text("Copied to clipboard")
@@ -168,9 +200,10 @@ struct InspectPanel: View {
 
     private var type: String { board.type(selectedID) }
 
-    /// Penpot's panels for the shape's type, in its order (``InspectCSS/panels(forType:)``).
-    /// Penpot shows none for images, boolean groups and imported SVG, only their exports,
-    /// which the app doesn't have: they get their size and position.
+    /// Penpot's panels for the shape's type, in its order (``InspectCSS/panels(forType:)``),
+    /// then the component's annotation and the exports. Penpot shows no panel for images,
+    /// boolean groups and imported SVG, only their exports; they get their size and
+    /// position here too.
     @ViewBuilder
     private var info: some View {
         let panels = InspectCSS.panels(forType: type)
@@ -200,6 +233,138 @@ struct InspectPanel: View {
                 case "text": typography
                 default: EmptyView()
                 }
+            }
+            annotationSection
+            exportSection
+        }
+    }
+
+    // MARK: - Annotation and exports
+
+    /// `annotation*`: what the designer noted on the component the shape is a copy or the
+    /// main of, its title copying it.
+    @ViewBuilder
+    private var annotationSection: some View {
+        if let annotation = annotations?.annotation(of: shape) {
+            section(Text("Annotation"), copy: annotation) {
+                Text(verbatim: annotation)
+                    .font(.workSans(.footnote))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+            }
+        }
+    }
+
+    private var exportRows: [PenpotClient.ShapeExport] {
+        exportsByShape[selectedID] ?? PenpotClient.ShapeExport.of(shape)
+    }
+
+    private func setExportRows(_ rows: [PenpotClient.ShapeExport]) {
+        exportsByShape[selectedID] = rows
+    }
+
+    /// `exports`: the shape's exports, each a format, a scale (bitmaps) and a suffix; "+"
+    /// adds one, the button runs them all, one file or a ZIP.
+    @ViewBuilder
+    private var exportSection: some View {
+        if exportTarget != nil {
+            let rows = exportRows
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    sectionTitle(Text("Export"))
+                    Button { setExportRows(rows + [.default]) } label: { AppIcon.add.image(size: 16) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.penpotIconGray)
+                        .frame(width: 32, height: 24)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel("Add export")
+                }
+                if !rows.isEmpty {
+                    PenpotCard {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { index, export in
+                            if index > 0 { PenpotCardDivider() }
+                            exportRow(index, export)
+                        }
+                    }
+                    Button { Task { await runExport(rows) } } label: {
+                        Text(isExporting ? "Exporting…" : "Export 1 element")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.penpot(.secondary))
+                    .disabled(isExporting)
+                }
+            }
+        }
+    }
+
+    private func exportRow(_ index: Int, _ export: PenpotClient.ShapeExport) -> some View {
+        HStack(spacing: 12) {
+            PenpotMenuPicker(title: "Format", selection: exportBinding(index, \.format),
+                             options: BoardExportFormat.allCases.map { ($0, Text(verbatim: $0.displayName)) },
+                             prominent: true)
+                .font(.workSans(.footnote))
+                .fixedSize()
+            if export.format.supportsScale {
+                PenpotMenuPicker(title: "Scale", selection: exportBinding(index, \.scale),
+                                 options: export.scaleOptions.map { ($0, Text(verbatim: "\(InspectBoard.trim($0))x")) },
+                                 prominent: true)
+                    .font(.workSans(.footnote))
+                    .fixedSize()
+            }
+            TextField("Suffix", text: exportBinding(index, \.suffix))
+                .font(.workSans(.footnote))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+            Button {
+                var rows = exportRows
+                guard rows.indices.contains(index) else { return }
+                rows.remove(at: index)
+                setExportRows(rows)
+            } label: { AppIcon.remove.image(size: 16) }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.penpotIconGray)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+                .accessibilityLabel("Remove export")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+    }
+
+    private func exportBinding<Value>(_ index: Int,
+                                      _ keyPath: WritableKeyPath<PenpotClient.ShapeExport, Value>) -> Binding<Value> {
+        Binding(get: { exportRows[index][keyPath: keyPath] },
+                set: { value in
+                    var rows = exportRows
+                    guard rows.indices.contains(index) else { return }
+                    rows[index][keyPath: keyPath] = value
+                    setExportRows(rows)
+                })
+    }
+
+    /// Penpot's exporter draws the shape; one export is its file, several a ZIP.
+    private func runExport(_ exports: [PenpotClient.ShapeExport]) async {
+        guard let target = exportTarget, let client = appState.client, !exports.isEmpty else { return }
+        isExporting = true
+        defer { isExporting = false }
+        if let teamID = target.teamID { await appState.resolveProfileIfNeeded(teamID: teamID) }
+        // Only the exporter's progress topic, not checked: any uuid will do.
+        let profileID = appState.profile?.id ?? UUID().uuidString.lowercased()
+        let name = board.name(selectedID)
+        do {
+            let (data, filename) = try await client.exportShape(
+                fileID: target.fileID, pageID: target.pageID, objectID: selectedID, name: name,
+                exports: exports, profileID: profileID)
+            exportedDocument = try ExportedDocument.file(data: data, filename: filename, fallbackName: name)
+        } catch {
+            if case PenpotError.unauthorized = error {
+                appState.logout()
+            } else {
+                exportError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
     }

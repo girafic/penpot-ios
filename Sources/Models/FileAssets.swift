@@ -102,6 +102,9 @@ struct LibraryComponent: LibraryAsset, Codable {
     let variantId: String?
     let variantProperties: [VariantProperty]?
     let deleted: Bool?
+    /// The designer's note for developers (the workspace's "Annotation"), which Inspect
+    /// shows for the component's copies and its main.
+    var annotation: String? = nil
     /// The main copy's rect on its page, looked up when the file loads.
     var mainInstanceRect: Selrect?
 
@@ -666,5 +669,45 @@ enum JSONValue: Codable, Equatable {
                       "textDecoration": "Text Decoration", "offsetX": "X", "offsetY": "Y", "x": "X", "y": "Y",
                       "blur": "Blur", "spread": "Spread", "color": "Color", "inset": "Inner Shadow"]
         return titles[key] ?? key
+    }
+}
+
+/// The annotations of the components a file's shapes come from, for Inspect (Penpot's
+/// `get-component-annotation`): the file's own components and those of its libraries, from
+/// the outlines the app keeps (``FileOutlineCache``, or a copy kept offline). The file is
+/// open, so its own is there; a library only once it was opened here too, since `get-file`
+/// of a design system can be hundreds of MB. Each file's are read once.
+final class ComponentAnnotations {
+    let fileID: String
+    let server: URL
+    private var byFile: [String: [String: String]] = [:]
+
+    init(fileID: String, server: URL) {
+        self.fileID = fileID
+        self.server = server
+    }
+
+    /// The annotation of the component `shape` is a copy or the main of (its
+    /// `componentFile` and `componentId`), if it has one.
+    func annotation(of shape: [String: Any]) -> String? {
+        guard let componentID = shape["componentId"] as? String else { return nil }
+        let file = shape["componentFile"] as? String ?? fileID
+        if byFile[file] == nil { byFile[file] = Self.annotations(server: server, fileID: file) }
+        return byFile[file]?[componentID]
+    }
+
+    static func annotations(server: URL, fileID: String) -> [String: String] {
+        let outline = FileOutlineCache.shared.entry(server: server, fileID: fileID)?.outline
+            ?? OfflineStore.shared.outline(server: server, fileID: fileID)?.outline
+        return annotations(of: outline?.assets)
+    }
+
+    /// Component id → annotation, the empty ones left out.
+    static func annotations(of assets: FileAssets?) -> [String: String] {
+        Dictionary((assets?.components ?? []).compactMap { component in
+            guard let text = component.annotation?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else { return nil }
+            return (component.id, text)
+        }, uniquingKeysWith: { first, _ in first })
     }
 }

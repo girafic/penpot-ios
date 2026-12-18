@@ -272,7 +272,7 @@ struct PenpotFile: Decodable {
         }
         let assets = data.map { FileAssets(data: $0, pages: resolved) }
         return FileOutline(revision: revn, pages: pages, assets: assets, name: name, projectID: projectId,
-                           search: searchIndex)
+                           search: searchIndex, assetsVersion: FileOutline.currentAssetsVersion)
     }
 
     /// page-id → fragment-id for every `pagesIndex` entry that arrived as a pointer.
@@ -351,9 +351,20 @@ struct FileOutline: Codable {
     /// apart from the outline (``FileOutlineCache/store(search:server:fileID:)``), so
     /// never encoded with it.
     var search: FileSearchIndex? = nil
+    /// What of the library the outline keeps (``currentAssetsVersion``). An outline cached
+    /// by an older app keeps less, and is loaded anew once, as one without assets is.
+    var assetsVersion: Int? = nil
+
+    /// 2: components keep their annotation (Inspect shows it).
+    static let currentAssetsVersion = 2
+
+    /// Whether it keeps all the app shows of a file now; otherwise it is loaded anew once.
+    var isCurrent: Bool {
+        assets != nil && name != nil && assetsVersion == Self.currentAssetsVersion
+    }
 
     private enum CodingKeys: String, CodingKey {
-        case revision, pages, assets, name, projectID
+        case revision, pages, assets, name, projectID, assetsVersion
     }
 }
 

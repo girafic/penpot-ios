@@ -72,6 +72,7 @@ ICONS=(
   "tokens:tokens"           # a file's design tokens (Assets)
   "shown:shown"             # show the typed password (Penpot's form input)
   "hide:hide"               # … and hide it again
+  "remove:remove"           # remove a row (Inspect's exports)
   # The Inspect mode's layer list: Penpot's shape icons (`util/shape_icon.cljs`).
   "flex-horizontal:flex-horizontal"
   "flex-vertical:flex-vertical"

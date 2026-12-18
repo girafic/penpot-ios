@@ -178,6 +178,9 @@ struct PenpotMenuPicker<Value: Hashable>: View {
     /// Options in menu order. `Text` (not `LocalizedStringKey`) so localized literals and
     /// runtime names like a language's `nativeName` can share the component.
     let options: [(value: Value, label: Text)]
+    /// The value in the text color, where the picker is the row's control itself (Inspect's
+    /// exports), not a detail at its end.
+    var prominent = false
 
     private var selectedLabel: Text {
         options.first { $0.value == selection }?.label ?? Text(verbatim: "")
@@ -198,7 +201,7 @@ struct PenpotMenuPicker<Value: Hashable>: View {
             }
             // Applied inside the label so it beats the tint a `Menu` would otherwise put
             // on its own label, keeping the row's trailing gray.
-            .foregroundStyle(.secondary)
+            .foregroundStyle(prominent ? .primary : .secondary)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))

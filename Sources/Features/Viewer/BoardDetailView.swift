@@ -361,7 +361,8 @@ struct BoardDetailView: View {
     @ViewBuilder
     private var inspectPanel: some View {
         if let inspectBoard {
-            InspectPanel(board: inspectBoard, selectedID: $inspectSelection) {
+            InspectPanel(board: inspectBoard, selectedID: $inspectSelection,
+                         exportTarget: .init(fileID: fileID, pageID: current.pageID, teamID: teamID)) {
                 withAnimation { inspecting = false }
             }
         } else {

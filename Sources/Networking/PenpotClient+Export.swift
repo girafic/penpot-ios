@@ -121,6 +121,64 @@ extension PenpotClient {
         return try JSONSerialization.data(withJSONObject: body)
     }
 
+    /// One of a shape's exports, as Penpot keeps them on the shape (`:exports`) and its
+    /// Inspect lists them: a format, a scale (bitmaps only) and a suffix for the filename.
+    struct ShapeExport: Hashable {
+        var format: BoardExportFormat
+        var scale: Double
+        var suffix: String
+
+        /// The row Penpot's "Add export" adds.
+        static let `default` = ShapeExport(format: .png, scale: 1, suffix: "")
+
+        /// Penpot's scale choices (`de/scale-options`), with the export's own in its place
+        /// when it is none of them.
+        static let presetScales: [Double] = [0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
+
+        var scaleOptions: [Double] {
+            Self.presetScales.contains(scale) ? Self.presetScales : (Self.presetScales + [scale]).sorted()
+        }
+
+        /// The shape's own exports (`exports`, set in Penpot's workspace), the formats the
+        /// exporter knows only.
+        static func of(_ shape: [String: Any]) -> [ShapeExport] {
+            ((shape["exports"] as? [[String: Any]]) ?? []).compactMap { export in
+                guard let type = (export["type"] as? String).flatMap(BoardExportFormat.init(rawValue:)) else { return nil }
+                let scale = (export["scale"] as? NSNumber)?.doubleValue ?? 1
+                return ShapeExport(format: type, scale: scale > 0 ? scale : 1, suffix: export["suffix"] as? String ?? "")
+            }
+        }
+    }
+
+    /// The transit body of Penpot's Inspect export (`inspect/exports.cljs`): one entry per
+    /// export of the shape, each with its own format, scale and suffix (`export-shapes`).
+    /// The exporter names one file after its entry's `name` alone, so a single export
+    /// carries its suffix in the name too, as Penpot does; several come as a ZIP of
+    /// "name + suffix" files.
+    static func shapeExportBody(fileID: String, pageID: String, objectID: String, name: String,
+                                exports: [ShapeExport], profileID: String) throws -> Data {
+        let filename = exports.count == 1 ? name + exports[0].suffix : name
+        let entries: [[String: Any]] = exports.map { export in
+            [
+                "~:file-id": transitUUID(fileID),
+                "~:page-id": transitUUID(pageID),
+                "~:object-id": transitUUID(objectID),
+                "~:name": transitString(filename),
+                "~:type": export.format.transitType,
+                "~:scale": export.scale,
+                "~:suffix": transitString(export.suffix),
+            ]
+        }
+        let body: [String: Any] = [
+            "~:wait": true,
+            "~:cmd": "~:export-shapes",
+            "~:profile-id": transitUUID(profileID),
+            "~:exports": entries,
+            "~:is-wasm": false,
+        ]
+        return try JSONSerialization.data(withJSONObject: body)
+    }
+
     /// Parses the exporter's transit resource map (`{~:id, ~:name, ~:filename, ~:mtype,
     /// ~:uri}`). Transit has two JSON encodings — the verbose object form and the compact
     /// array form `["^ ", k1, v1, …]` — and values may carry type tags (`~r` URI, `~u`
@@ -227,6 +285,17 @@ extension PenpotClient {
         let single = items.count == 1 || format == .pdf
         let fallback = items.count == 1 ? "\(items[0].name)\(suffix)" : name
         return (data, filename ?? "\(fallback).\(single ? format.fileExtension : "zip")")
+    }
+
+    /// Exports a shape as Inspect's export section says (``shapeExportBody(fileID:pageID:objectID:name:exports:profileID:)``):
+    /// one file, or a ZIP of several. Returns the bytes and the filename.
+    func exportShape(fileID: String, pageID: String, objectID: String, name: String,
+                     exports: [ShapeExport], profileID: String) async throws -> (data: Data, filename: String) {
+        let body = try Self.shapeExportBody(fileID: fileID, pageID: pageID, objectID: objectID, name: name,
+                                            exports: exports, profileID: profileID)
+        let (data, filename) = try await runExport(body: body, timeout: exports.count > 1 ? 600 : 180)
+        let fallback = exports.count == 1 ? "\(name)\(exports[0].suffix).\(exports[0].format.fileExtension)" : "\(name).zip"
+        return (data, filename ?? fallback)
     }
 
     /// One exporter job: renders the board and downloads the result. Returns the bytes and

@@ -475,6 +475,17 @@ with equal evidence:
   board (an inset above it moved the board when it went, and put another layer under a
   measuring finger). Selection `--color-accent-tertiary`, distances `$pink-400`
   `#FF6FE0`, 11 px labels.
+  Below the panels, as in Penpot's `attributes.cljs`: the **component's annotation**
+  (`get-component-annotation`: the copy's or main's `componentFile`/`componentId` → the
+  component's `annotation`), read from the outlines the app keeps (`ComponentAnnotations`:
+  the file's own, a library's only once it was opened or kept offline; `get-file` of a
+  design system is too big to load for it). Outlines keep annotations since
+  `FileOutline.currentAssetsVersion` 2; older ones are loaded anew once (`isCurrent`).
+  Then the **exports** (`inspect/exports.cljs`): the shape's own (`exports`, set in the
+  workspace), "+" adds PNG 1x, each a format, a scale (bitmaps; Penpot's 0.5–6x) and a
+  suffix, all in one `export-shapes` job (`PenpotClient.shapeExportBody`). The exporter
+  names a single file after its entry's `name` alone, so one export carries its suffix in
+  the name ("Nav@2x.png", as Penpot does); several are a ZIP of "name + suffix" files.
   Penpot's layer sidebar (`inspect/left_sidebar.cljs`, rows of `layer_item.cljs`) is the
   panel's first tab, `InspectLayerList`: the board, then children topmost first
   (`shapes` reversed), all expanded until collapsed (the view mode's default), hidden
@@ -776,14 +787,14 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 311 tests across 28 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 317 tests across 29 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
 PDFs, the file's search index, files kept offline, a version against the file now,
-Inspect's distances between two shapes, the files for iOS search, and a WebKit SVG→PDF
+Inspect's distances between two shapes and its exports, the files for iOS search, and a WebKit SVG→PDF
 probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

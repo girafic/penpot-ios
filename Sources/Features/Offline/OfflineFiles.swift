@@ -192,7 +192,7 @@ final class OfflineFiles {
         let kept = store.outline(server: server, fileID: file.id)
         let base = [FileOutlineCache.shared.entry(server: server, fileID: file.id), kept]
             .compactMap { $0 }
-            .filter { $0.outline.assets != nil && !$0.etag.isEmpty }
+            .filter { $0.outline.isCurrent && !$0.etag.isEmpty }
             .max { ($0.outline.revision ?? -1) < ($1.outline.revision ?? -1) }
         let outline: FileOutline
         let etag: String
