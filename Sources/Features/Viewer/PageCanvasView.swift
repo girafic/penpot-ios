@@ -95,6 +95,16 @@ struct PageCanvasView: View {
                                           trailingIcons: 3, width: barWidth)
     }
 
+    /// Where the others are pointing on this page (``LiveFile/pointers``), as Penpot's
+    /// workspace shows them.
+    private var cursors: [PageCanvasUIView.Cursor] {
+        guard let live else { return [] }
+        return live.pointers.values.filter { $0.pageID == page.id }.sorted { $0.id < $1.id }.map { pointer in
+            PageCanvasUIView.Cursor(id: pointer.id, name: live.profiles[pointer.profileID]?.fullname ?? "",
+                                    color: pointer.color, point: Point(x: pointer.x, y: pointer.y))
+        }
+    }
+
     /// The page's boards that changed live, at the revision they changed at.
     private var liveBoardRevisions: [String: Int] {
         guard let live else { return [:] }
@@ -109,6 +119,13 @@ struct PageCanvasView: View {
     }
 
     var body: some View {
+        canvasBody
+            // Handoff: the page in Penpot's editor on the Mac.
+            .handoff(Handoff.workspaceURL(server: appState.client?.baseURL, fileID: fileID, teamID: teamID,
+                                          pageID: page.id), title: page.name)
+    }
+
+    private var canvasBody: some View {
         NavigationStack {
             ZStack {
                 Color(.systemGroupedBackground).ignoresSafeArea()
@@ -125,6 +142,7 @@ struct PageCanvasView: View {
                                               pageRevision: live?.pageRevision(page.id)),
                         liveRevision: live?.pageRevision(page.id),
                         pins: pins,
+                        cursors: cursors,
                         isPlacingComment: addMode,
                         focus: focus,
                         onIslands: { islandCount = $0 },
@@ -355,6 +373,7 @@ private struct PageCanvasRepresentable: UIViewRepresentable {
     /// ``LiveFile/pageRevision(_:)``: a new one redraws what changed, in place.
     let liveRevision: Int?
     let pins: [CommentThread]
+    let cursors: [PageCanvasUIView.Cursor]
     let isPlacingComment: Bool
     let focus: CanvasFocus?
     let onIslands: (Int) -> Void
@@ -385,6 +404,7 @@ private struct PageCanvasRepresentable: UIViewRepresentable {
         view.onPlaceComment = onPlaceComment
         view.isPlacingComment = isPlacingComment
         view.setPins(pins)
+        view.setCursors(cursors)
         if let focus, focus.id != context.coordinator.handledFocus {
             context.coordinator.handledFocus = focus.id
             view.focus(on: focus.position)
@@ -420,6 +440,18 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
     private let content = UIView()
     private let nameLayer = UIView()
     private let pinLayer = PinLayerView()
+    /// The others' pointers, over everything, in screen space.
+    private let cursorLayer = UIView()
+    private var cursorViews: [String: PresenceCursorView] = [:]
+    private var cursors: [Cursor] = []
+
+    /// Another session's pointer on this page (``LiveFile/Pointer``).
+    struct Cursor: Equatable {
+        let id: String
+        let name: String
+        let color: String
+        let point: Point
+    }
     private var pinViews: [String: CommentPinTile] = [:]
     /// The pin being dragged, which follows the finger instead of its thread's position.
     private var draggedPinID: String?
@@ -452,6 +484,8 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         nameLayer.isUserInteractionEnabled = false
         addSubview(nameLayer)
         addSubview(pinLayer)
+        cursorLayer.isUserInteractionEnabled = false
+        addSubview(cursorLayer)
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
         doubleTap.numberOfTapsRequired = 2
@@ -482,6 +516,7 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         scrollView.frame = bounds
         nameLayer.frame = bounds
         pinLayer.frame = bounds
+        cursorLayer.frame = bounds
         guard bounds.width > 0, bounds.height > 0, !pageBounds.isNull,
               pageBounds.width > 0, pageBounds.height > 0 else { return }
         if baseScale == 0 { buildContent() }
@@ -489,6 +524,7 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         centerContent()
         updateNames()
         updatePins()
+        updateCursors()
         loadVisibleBoards()
         if let position = pendingFocus {
             pendingFocus = nil
@@ -600,6 +636,7 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         centerContent()
         updateNames()
         updatePins()
+        updateCursors()
         loadVisibleBoards()
     }
 
@@ -681,6 +718,7 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
             }
         }
         updatePins()
+        updateCursors()
     }
 
     /// Canvas units to the content view's (unzoomed) coordinates.
@@ -697,6 +735,37 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
             }
             view.isHidden = false
             view.center = content.convert(contentPoint(position), to: pinLayer)
+        }
+    }
+
+    // MARK: - Others' pointers
+
+    /// Shows the others' pointers; one that moved glides there.
+    func setCursors(_ cursors: [Cursor]) {
+        guard cursors != self.cursors else { return }
+        self.cursors = cursors
+        let ids = Set(cursors.map(\.id))
+        for (id, view) in cursorViews where !ids.contains(id) {
+            view.removeFromSuperview()
+            cursorViews[id] = nil
+        }
+        for cursor in cursors where cursorViews[cursor.id] == nil {
+            let view = PresenceCursorView()
+            cursorLayer.addSubview(view)
+            cursorViews[cursor.id] = view
+        }
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveLinear, .beginFromCurrentState, .allowUserInteraction]) {
+            self.updateCursors()
+        }
+    }
+
+    /// Puts each pointer where it is on the canvas, in screen space.
+    private func updateCursors() {
+        for cursor in cursors {
+            guard let view = cursorViews[cursor.id] else { continue }
+            view.update(color: UIColor(penpotHex: cursor.color) ?? .systemYellow, name: cursor.name)
+            view.isHidden = baseScale <= 0
+            view.frame.origin = content.convert(contentPoint(cursor.point), to: cursorLayer)
         }
     }
 
@@ -791,6 +860,7 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         centerContent()
         updateNames()
         updatePins()
+        updateCursors()
         loadVisibleBoards()
 
         islandsTask?.cancel()
@@ -834,11 +904,13 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         centerContent()
         updateNames()
         updatePins()
+        updateCursors()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         updateNames()
         updatePins()
+        updateCursors()
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
@@ -1006,5 +1078,80 @@ final class CommentPinTile: UIView {
 
     private func settle() {
         UIView.animate(withDuration: 0.15) { self.transform = .identity }
+    }
+}
+
+/// Another session's pointer as Penpot's workspace draws it (`session-cursor*`,
+/// `viewport/presence.cljs`): its pencil in the session's color at the point, the person's
+/// name beside it on that color, at the same size whatever the zoom.
+final class PresenceCursorView: UIView {
+    private let pencil = CAShapeLayer()
+    private let label = UILabel()
+    private let badge = UIView()
+
+    /// Penpot's `pointer-path`.
+    private static let path: UIBezierPath = {
+        let d = "M11.58,-0.47L11.47,-0.35L0.34,10.77L0.30,10.96L-0.46,15.52L4.29,14.72L15.53,3.47L11.58,-0.47ZL11.58,"
+            + "-0.47ZL11.58,-0.47ZM11.58,1.3C12.31,2.05,13.02,2.742,13.76,3.47L4.0053,13.23C3.27,12.50,2.55,"
+            + "11.78,1.82,11.05L11.58,1.30ZL11.58,1.30ZM1.37,12.15L2.90,13.68L1.67,13.89L1.165,13.39L1.37,12.15ZL1.37,12.15Z"
+        return PresenceCursorView.bezier(d)
+    }()
+
+    init() {
+        super.init(frame: .zero)
+        clipsToBounds = false
+        isUserInteractionEnabled = false
+        pencil.path = Self.path.cgPath
+        pencil.fillRule = .evenOdd
+        layer.addSublayer(pencil)
+        badge.layer.cornerRadius = 4
+        addSubview(badge)
+        label.font = .systemFont(ofSize: 11, weight: .medium)
+        label.textColor = .white
+        badge.addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func update(color: UIColor, name: String) {
+        pencil.fillColor = color.cgColor
+        badge.backgroundColor = color
+        // `fullname`, cut as Penpot cuts it.
+        label.text = name.count > 16 ? String(name.prefix(12)) + "..." : name
+        badge.isHidden = name.isEmpty
+        let size = label.intrinsicContentSize
+        label.frame = CGRect(x: 4, y: 2, width: size.width, height: size.height)
+        badge.frame = CGRect(x: 16.7, y: -22.5, width: size.width + 8, height: size.height + 4)
+    }
+
+    /// An SVG path of absolute `M`, `L`, `C` and `Z` commands.
+    static func bezier(_ d: String) -> UIBezierPath {
+        let path = UIBezierPath()
+        let scanner = Scanner(string: d)
+        scanner.charactersToBeSkipped = CharacterSet(charactersIn: ", ")
+        var command: Character = "M"
+        func number() -> CGFloat? { scanner.scanDouble().map { CGFloat($0) } }
+        func point() -> CGPoint? {
+            guard let x = number(), let y = number() else { return nil }
+            return CGPoint(x: x, y: y)
+        }
+        while !scanner.isAtEnd {
+            if let letter = scanner.scanCharacter(), "MLCZ".contains(letter) {
+                command = letter
+                if letter == "Z" { path.close() }
+                continue
+            } else {
+                scanner.currentIndex = d.index(before: scanner.currentIndex)
+            }
+            switch command {
+            case "M": if let p = point() { path.move(to: p) } else { return path }
+            case "L": if let p = point() { path.addLine(to: p) } else { return path }
+            case "C":
+                guard let c1 = point(), let c2 = point(), let p = point() else { return path }
+                path.addCurve(to: p, controlPoint1: c1, controlPoint2: c2)
+            default: return path
+            }
+        }
+        return path
     }
 }

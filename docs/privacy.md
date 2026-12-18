@@ -80,6 +80,10 @@ your team uploaded come from your Penpot server.
   (Spotlight) finds them and Shortcuts can offer them. They stay on your device, in the
   system's search index and the app's own storage. You can turn search off for the app
   in its Siri and Search settings in iOS Settings.
+- **Handoff (iPhone):** while a file, a page, a board or a prototype is on screen, its
+  Penpot link is offered to your other Apple devices signed in to the same Apple Account,
+  so your Mac can open it in its browser. Apple's Handoff carries it; you can turn Handoff
+  off in the iOS Settings, under General.
 - **Launcher shortcuts (Android):** the names of the last files you opened, so that
   touching and holding the app's icon offers them. They stay on your device, in the
   system's list of the app's shortcuts. Logging out or removing the account removes them.

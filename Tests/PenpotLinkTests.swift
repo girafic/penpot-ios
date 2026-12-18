@@ -116,3 +116,29 @@ final class PenpotLinkTests: XCTestCase {
         XCTAssertNil(PenpotLink(text: "no link here"))
     }
 }
+
+/// Handoff's links: Penpot's own routes, which the app reads back when another iPhone hands
+/// a screen over.
+final class HandoffLinkTests: XCTestCase {
+    private let server = URL(string: "https://design.penpot.app/")!
+
+    func testWorkspaceLinksReadBack() throws {
+        let url = try XCTUnwrap(Handoff.workspaceURL(server: server, fileID: "f", teamID: "t", pageID: "p", boardID: "b"))
+        XCTAssertEqual(url.absoluteString, "https://design.penpot.app/#/workspace?team-id=t&file-id=f&page-id=p&board-id=b")
+        let link = try XCTUnwrap(PenpotLink(url: url))
+        XCTAssertEqual(link.fileID, "f")
+        XCTAssertEqual(link.teamID, "t")
+        XCTAssertEqual(link.pageID, "p")
+        XCTAssertEqual(link.boardIDs, ["b"])
+        XCTAssertEqual(Handoff.workspaceURL(server: server, fileID: "f", teamID: nil)?.absoluteString,
+                       "https://design.penpot.app/#/workspace?file-id=f")
+    }
+
+    func testViewModeLinkReadsBack() throws {
+        let url = try XCTUnwrap(Handoff.viewModeURL(server: server, fileID: "f", pageID: "p", boardID: "b"))
+        XCTAssertEqual(url.absoluteString, "https://design.penpot.app/#/view?file-id=f&page-id=p&frame-id=b&section=interactions")
+        let link = try XCTUnwrap(PenpotLink(url: url))
+        XCTAssertEqual(link.frameID, "b")
+        XCTAssertEqual(link.pageID, "p")
+    }
+}

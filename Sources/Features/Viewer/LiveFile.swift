@@ -24,6 +24,28 @@ final class LiveFile {
 
     /// The other sessions that have the file open, in the order they came.
     private(set) var peers: [Peer] = []
+
+    /// Another session's pointer, as Penpot's workspace draws it (`viewport/presence.cljs`):
+    /// on a page, in its session's color, for five seconds after it last moved.
+    struct Pointer: Identifiable, Equatable {
+        let id: String
+        let profileID: String
+        let pageID: String
+        let x: Double
+        let y: Double
+        let color: String
+        let movedAt: Date
+    }
+
+    /// The pointers that moved in the last five seconds, by session.
+    private(set) var pointers: [String: Pointer] = [:]
+    /// Each session's color: the first of Penpot's presence palette no one else has.
+    private var colors: [String: String] = [:]
+    private var pruneTask: Task<Void, Never>?
+
+    /// `presence-palette`, `data/workspace/notifications.cljs`; the yellow when all are taken.
+    static let presencePalette = ["#f49ef7", "#75cafc", "#fdcf79", "#a9bdfa", "#faa6b7", "#cbaaff",
+                                  "#f9b489", "#dee563", "#b1e96f"]
     private(set) var profiles: [String: Profile] = [:]
     /// Bumped when the file must be loaded again as a whole: its pages changed, a version
     /// was restored, or the connection was lost for a while.
@@ -110,6 +132,7 @@ final class LiveFile {
                     NSLog("LiveFile — connection closed: %@", String(describing: error))
                 }
                 self?.peers = []
+                self?.pointers = [:]
                 guard !Task.isCancelled, self?.isDeleted == false else { return }
                 try? await Task.sleep(for: pause)
                 pause = min(pause * 2, .seconds(60))
@@ -126,6 +149,13 @@ final class LiveFile {
             if profiles[profile] == nil { Task { await loadProfiles(client: client) } }
         case .left(let session):
             peers.removeAll { $0.id == session }
+            pointers[session] = nil
+            colors[session] = nil
+        case .pointer(let session, let profile, let page, let x, let y):
+            pointers[session] = Pointer(id: session, profileID: profile, pageID: page, x: x, y: y,
+                                        color: color(of: session), movedAt: Date())
+            if profiles[profile] == nil { Task { await loadProfiles(client: client) } }
+            prunePointers()
         case .restored:
             boardRevisions = [:]
             boards = [:]
@@ -141,6 +171,33 @@ final class LiveFile {
             pending.pagesChanged = pending.pagesChanged || pagesChanged
             if pending.since == nil { pending.since = Date() }
             scheduleFlush(client: client)
+        }
+    }
+
+    /// The session's presence color (`handle-presence`'s `get-next-color`).
+    private func color(of session: String) -> String {
+        if let color = colors[session] { return color }
+        let used = Set(colors.values)
+        let color = Self.presencePalette.first { !used.contains($0) } ?? "#dee563"
+        colors[session] = color
+        return color
+    }
+
+    /// Penpot hides a pointer five seconds after it last moved.
+    private func prunePointers() {
+        guard pruneTask == nil else { return }
+        pruneTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                let now = Date()
+                let stale = self.pointers.filter { now.timeIntervalSince($0.value.movedAt) > 5 }.map(\.key)
+                for session in stale { self.pointers[session] = nil }
+                if self.pointers.isEmpty {
+                    self.pruneTask = nil
+                    return
+                }
+            }
         }
     }
 

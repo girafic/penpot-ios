@@ -104,6 +104,10 @@ struct RootView: View {
                 Task { await appState.open(link) }
             }
             // A file picked in iOS search (``Spotlight``), with the account it was found with.
+            .onContinueUserActivity(Handoff.activityType) { activity in
+                guard let url = activity.webpageURL, let link = PenpotLink(url: url) else { return }
+                Task { await appState.open(link) }
+            }
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
                       let item = Spotlight.parse(identifier) else { return }

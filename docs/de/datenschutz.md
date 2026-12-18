@@ -86,6 +86,11 @@ Penpot-Server.
   (Spotlight) sie findet und Kurzbefehle sie anbieten können. Sie bleiben auf Ihrem Gerät,
   im Suchindex des Systems und im eigenen Speicher der App. Die Suche schalten Sie für die
   App in deren Einstellungen für Siri und Suche in den iOS-Einstellungen aus.
+- **Handoff (iPhone):** Solange eine Datei, eine Seite, ein Board oder ein Prototyp
+  angezeigt wird, steht ihr Penpot-Link Ihren anderen Apple-Geräten mit demselben
+  Apple Account bereit, damit Ihr Mac ihn im Browser öffnen kann. Apples Handoff
+  überträgt ihn; Sie können Handoff in den iOS-Einstellungen unter „Allgemein“
+  ausschalten.
 - **Verknüpfungen am App-Symbol (Android):** die Namen der zuletzt geöffneten Dateien,
   damit langes Drücken auf das Symbol der App sie anbietet. Sie bleiben auf Ihrem Gerät, in
   der Liste der Verknüpfungen der App beim System. Abmelden oder das Konto entfernen

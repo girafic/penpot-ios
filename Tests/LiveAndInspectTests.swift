@@ -69,6 +69,14 @@ final class LiveAndInspectTests: XCTestCase {
         }
         XCTAssertNil(PenpotNotifications.event(from: join, fileID: "other"))
         XCTAssertNil(PenpotNotifications.event(from: #"{"~:type":"~:pointer-update","~:file-id":"~uf1"}"#, fileID: "f1"))
+        // A pointer as Penpot's workspace sends it (`send-pointer-update`), the server adding who.
+        let pointer = #"{"~:type":"~:pointer-update","~:file-id":"~uf1","~:page-id":"~up1","~:position":{"~:x":120.5,"~:y":-8},"#
+            + #""~:zoom":1,"~:zoom-inverse":1,"~:vbox":{"~:x":0,"~:y":0},"~:session-id":"~us2","~:profile-id":"~uu2"}"#
+        guard case .pointer("s2", "u2", "p1", let x, let y)? = PenpotNotifications.event(from: pointer, fileID: "f1") else {
+            return XCTFail("no pointer")
+        }
+        XCTAssertEqual(x, 120.5)
+        XCTAssertEqual(y, -8)
     }
 
     /// A `file-change` as a Penpot devenv (2.19) sent it after a fill was changed.

@@ -158,6 +158,11 @@ enum PenpotSVG {
                 .svgElement(id: id, bounds: bounds)
         }
 
+        /// What the shape `id` paints on: strokes, shadows, blur and a text's bullets included.
+        func visualBounds(of id: String) -> CGRect? {
+            objects[id].map { Writer.visualBounds($0, objects: objects) }
+        }
+
         /// The fonts the texts of `ids` and their subtrees use, as CSS: `@font-face` rules for
         /// Penpot's own and the team's fonts, and the URLs of Google fonts' stylesheets
         /// (`/internal/gfonts/css`), which the caller fetches (Penpot's `fetch-font-css`).
@@ -737,7 +742,20 @@ private final class Writer {
             margin = max(margin, offset + 2 * (shadow.number("blur") ?? 0) + (shadow.number("spread") ?? 0))
         }
         if let blur = shape.object("blur"), !blur.flag("hidden") { margin = max(margin, 3 * (blur.number("value") ?? 0)) }
+        if shape.string("type") == "text" { margin = max(margin, bulletReach(shape)) }
         return box.insetBy(dx: -margin, dy: -margin)
+    }
+
+    /// How far a text's bullets hang outside its box (``bullet(_:previousColor:)``).
+    static func bulletReach(_ shape: JSON) -> Double {
+        var reach = 0.0
+        for set in shape.object("content")?.objects("children") ?? [] {
+            for paragraph in set.objects("children") where paragraph.string("listStyleType") == "disc" {
+                let size = paragraph.objects("children").first?.number("fontSize") ?? paragraph.number("fontSize") ?? 14
+                reach = max(reach, 2 * max(size * listMarkerRadiusFactor, listMarkerMinRadius) + size * listMarkerGapFactor)
+            }
+        }
+        return reach
     }
 
     /// The box a layout places: the selrect, or for a transformed shape its outline's box.
@@ -1406,6 +1424,8 @@ private final class Writer {
     /// The content tree's paragraph sets as HTML (registering the fonts they use).
     private func paragraphs(_ content: JSON, growType: String?) -> String {
         var html = ""
+        // An empty list item takes the bullet paint of the item before it.
+        var lastBulletColor: String?
         for set in content.objects("children") {
             let minWidth = growType == "auto-width" ? "" : "min-width:100%;"
             html += "<div style=\"display:inline-flex;flex-direction:column;justify-content:inherit;\(minWidth)margin-right:1px;vertical-align:top\">"
@@ -1413,7 +1433,12 @@ private final class Writer {
                 let lineHeight = paragraph.string("lineHeight") ?? paragraph.number("lineHeight").map(num) ?? "1.2"
                 let textAlign = paragraph.string("textAlign") ?? "start"
                 let direction = paragraph.string("textDirection") ?? "auto"
+                let isListItem = paragraph.string("listStyleType") == "disc"
                 html += "<p dir=\"\(escape(direction))\" style=\"font-size:0;line-height:\(escape(lineHeight));margin:0;text-align:\(escape(textAlign))\">"
+                if isListItem, let bullet = Self.bullet(paragraph, previousColor: lastBulletColor) {
+                    html += bullet.html
+                    lastBulletColor = bullet.color
+                }
                 for leaf in paragraph.objects("children") {
                     html += span(leaf, paragraph: paragraph, growType: growType)
                 }
@@ -1422,6 +1447,51 @@ private final class Writer {
             html += "</div>"
         }
         return html
+    }
+
+    /// A list paragraph's bullet, as Penpot's WebGL renderer draws it (`list_marker`,
+    /// render-wasm): a disc of 0.16 font sizes (at least 1.5), its centre 0.32 font sizes
+    /// above the first baseline, 0.33 font sizes before the text (after it right to left),
+    /// in the paint of the first run. An inline block first on the line, raised from the
+    /// baseline, its negative start margin taking back its own advance: the text doesn't
+    /// move. Positioned elements can't do it: WebKit places them in a `foreignObject` as if
+    /// it weren't there, off the board. So a centred or right-aligned item's bullet hangs
+    /// before its first line, where Penpot hangs it before the text box.
+    private static func bullet(_ paragraph: JSON, previousColor: String?) -> (html: String, color: String)? {
+        let leaf = paragraph.objects("children").first
+        let fontSize = leaf.flatMap { $0.number("fontSize") } ?? paragraph.number("fontSize") ?? 14
+        let color: String
+        if let leaf, let paint = runColor(leaf, paragraph: paragraph) {
+            color = paint
+        } else if let previousColor {
+            color = previousColor
+        } else {
+            return nil
+        }
+        let radius = max(fontSize * listMarkerRadiusFactor, listMarkerMinRadius)
+        let gap = fontSize * listMarkerGapFactor
+        let html = "<span style=\"display:inline-block;width:\(num(2 * radius))px;height:\(num(2 * radius))px;"
+            + "margin-inline-start:\(num(-(2 * radius + gap)))px;margin-inline-end:\(num(gap))px;"
+            + "vertical-align:\(num(fontSize * listMarkerCenterFactor - radius))px;border-radius:50%;background:\(color)\"></span>"
+        return (html, color)
+    }
+
+    static let listMarkerRadiusFactor = 0.16
+    static let listMarkerMinRadius = 1.5
+    static let listMarkerGapFactor = 0.33
+    static let listMarkerCenterFactor = 0.32
+
+    /// A run's color as ``span(_:paragraph:growType:)`` paints it; nil for none.
+    private static func runColor(_ leaf: JSON, paragraph: JSON) -> String? {
+        let fills = leaf.objects("fills").isEmpty ? paragraph.objects("fills") : leaf.objects("fills")
+        if let fill = fills.first {
+            if let color = fill.string("fillColor") { return rgba(color, fill.number("fillOpacity") ?? 1) }
+            if let stop = fill.object("fillColorGradient")?.objects("stops").first, let color = stop.string("color") {
+                return rgba(color, stop.number("opacity") ?? 1)
+            }
+            return nil
+        }
+        return leaf.string("fillColor").map { rgba($0, leaf.number("fillOpacity") ?? 1) }
     }
 
     private static func verticalAlign(_ content: JSON) -> String {

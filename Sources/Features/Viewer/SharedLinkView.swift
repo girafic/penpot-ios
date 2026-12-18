@@ -29,6 +29,13 @@ struct SharedLinkView: View {
     }
 
     var body: some View {
+        linkBody
+            // Handoff: the share link itself, which opens for anyone.
+            .handoff(link.url, title: client?.shared?.name ?? link.serverLabel)
+    }
+
+    @ViewBuilder
+    private var linkBody: some View {
         if let client, let file = client.shared, let start {
             PrototypePlayerView(fileID: file.fileID, teamID: file.teamID, revision: file.revision,
                                 pages: file.pages, initialPageID: start.pageID,

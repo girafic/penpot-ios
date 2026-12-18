@@ -142,6 +142,14 @@ struct BoardDetailView: View {
     }
 
     var body: some View {
+        boardBody
+            // Handoff: the board, selected in Penpot's editor on the Mac.
+            .handoff(Handoff.workspaceURL(server: baseURL, fileID: fileID, teamID: teamID, pageID: current.pageID,
+                                          boardID: current.id), title: current.name)
+    }
+
+    @ViewBuilder
+    private var boardBody: some View {
         Group {
             if isWide {
                 HStack(spacing: 0) {

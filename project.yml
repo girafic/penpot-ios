@@ -44,6 +44,9 @@ targets:
         CFBundleDisplayName: Viewer
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # Handoff: what is on screen as its Penpot link (`Handoff.activityType`).
+        NSUserActivityTypes:
+          - io.github.girafic.viewerforpenpot.viewing
         # Languages the app can present in. The per-app language picker in iOS Settings
         # appears once there are 2+ here. Keep in sync with Localizable.xcstrings.
         CFBundleLocalizations:

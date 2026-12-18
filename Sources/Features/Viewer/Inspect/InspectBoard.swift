@@ -385,6 +385,8 @@ struct InspectBoard {
         let letterSpacing: Double
         let textDecoration: String
         let textTransform: String
+        /// "disc" for a list paragraph's run (`txt/list-paragraph?`), else "none".
+        let listStyleType: String
         let fills: [Paint]
     }
 
@@ -432,12 +434,14 @@ struct InspectBoard {
                            letterSpacing: Double(style["letterSpacing"] ?? "") ?? 0,
                            textDecoration: style["textDecoration"] ?? "none",
                            textTransform: style["textTransform"] ?? "none",
+                           listStyleType: style["listStyleType"] == "disc" ? "disc" : "none",
                            fills: run.fills.isEmpty ? [Paint(kind: .color("#000000"), opacity: 1)] : run.fills)
         }
     }
 
     private static let textStyleKeys = ["fontId", "fontFamily", "fontStyle", "fontWeight", "fontSize",
-                                        "lineHeight", "letterSpacing", "textDecoration", "textTransform"]
+                                        "lineHeight", "letterSpacing", "textDecoration", "textTransform",
+                                        "listStyleType"]
 
     /// A number as Penpot's `fmt/format-number` writes it: at most two decimals, no
     /// trailing zeros.

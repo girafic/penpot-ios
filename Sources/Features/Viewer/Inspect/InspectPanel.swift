@@ -31,8 +31,12 @@ struct InspectPanel: View {
     }
 
     @Environment(AppState.self) private var appState
-    /// The components' annotations, read once per file from the outlines the app keeps.
-    @State private var annotations: ComponentAnnotations?
+    /// The file's library and those its shapes come from, read once per file from the
+    /// outlines the app keeps: annotations, tokens, color and typography names.
+    @State private var libraries: InspectLibraries?
+    @State private var stylesContext = InspectStyles.Context()
+    /// The Styles tab's panels folded away, as Penpot's arrows fold them.
+    @State private var collapsedStyles: Set<InspectStyles.PanelKind> = []
     /// The exports edited here, by shape, as Penpot keeps them while the view mode is open
     /// (`inspect-exports-cache`); a shape not edited shows its own.
     @State private var exportsByShape: [String: [PenpotClient.ShapeExport]] = [:]
@@ -40,7 +44,8 @@ struct InspectPanel: View {
     @State private var exportedDocument: ExportedDocument?
     @State private var exportError: String?
 
-    @State private var tab: Tab = .info
+    /// Penpot opens Inspect on Styles (`inspect-styles`, on since 2.12).
+    @State private var tab: Tab = .styles
     /// The layer list's collapsed shapes, kept while another tab is open.
     @State private var collapsedLayers: Set<String> = []
     /// Penpot's "Select color space".
@@ -65,7 +70,8 @@ struct InspectPanel: View {
         let markupPreview: String
     }
 
-    enum Tab: Hashable { case layers, info, code }
+    /// Penpot's layer sidebar, then its "Styles", "Computed" (the older "Info") and "Code".
+    enum Tab: Hashable { case layers, styles, computed, code }
 
     private var shape: InspectBoard.Object { board.shape(selectedID) ?? [:] }
     private var objects: [String: InspectBoard.Object] { board.objects }
@@ -73,38 +79,22 @@ struct InspectPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            HStack(spacing: 12) {
-                PenpotSegmentedPicker(selection: $tab, segments: [(.layers, Text("Layers")), (.info, Text("Info")),
-                                                                  (.code, Text("Code"))])
-                if tab == .info {
-                    Menu {
-                        PenpotMenuChoices(selection: $colorFormat, options: InspectCSS.ColorFormat.allCases.map {
-                            ($0, Text(verbatim: $0.rawValue.uppercased()))
-                        })
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(verbatim: colorFormat.rawValue.uppercased())
-                                .font(.workSans(.caption, weight: .semibold))
-                            AppIcon.chevronDown.image(size: 12)
-                        }
-                        .foregroundStyle(Color.penpotIconGray)
-                    }
-                    .accessibilityLabel("Select color space")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
+            PenpotSegmentedPicker(selection: $tab, segments: [(.layers, Text("Layers")), (.styles, Text("Styles")),
+                                                              (.computed, Text("Computed")), (.code, Text("Code"))])
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
             if tab == .layers {
                 // Keeps its place while the selection changes.
                 InspectLayerList(board: board, selectedID: $selectedID, collapsed: $collapsedLayers) {
-                    withAnimation(.easeOut(duration: 0.18)) { tab = .info }
+                    withAnimation(.easeOut(duration: 0.18)) { tab = .styles }
                 }
             } else {
                 ScrollView {
                     Group {
                         switch tab {
                         case .code: code
-                        default: info
+                        case .computed: info
+                        default: styles
                         }
                     }
                     .padding(.horizontal, 16)
@@ -117,7 +107,13 @@ struct InspectPanel: View {
         .background(Color.penpotPage)
         .task(id: exportTarget?.fileID) {
             guard let fileID = exportTarget?.fileID, let server = appState.client?.baseURL else { return }
-            annotations = ComponentAnnotations(fileID: fileID, server: server)
+            let libraries = InspectLibraries(fileID: fileID, server: server)
+            self.libraries = libraries
+            stylesContext = libraries.stylesContext(themes: TokenThemeChoices.shared.themes(for: fileID))
+        }
+        // Themes picked in the token view resolve the applied tokens here too.
+        .onChange(of: exportTarget.flatMap { TokenThemeChoices.shared.themes(for: $0.fileID) }) { _, themes in
+            if let libraries { stylesContext = libraries.stylesContext(themes: themes) }
         }
         .fileExportPresentation(isExporting: $isExporting, document: $exportedDocument)
         .alert("Something went wrong", isPresented: Binding(get: { exportError != nil },
@@ -154,6 +150,7 @@ struct InspectPanel: View {
                     .foregroundStyle(Color.penpotIconGray)
                     .lineLimit(1)
                 Spacer(minLength: 8)
+                if tab == .styles || tab == .computed { colorSpaceMenu }
                 Button(action: onClose) { AppIcon.closeFilled.image(size: 16) }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.penpotIconGray)
@@ -166,6 +163,25 @@ struct InspectPanel: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 8)
+    }
+
+    /// Penpot's "Select color space": HEX, RGBA, HSLA.
+    private var colorSpaceMenu: some View {
+        Menu {
+            PenpotMenuChoices(selection: $colorFormat, options: InspectCSS.ColorFormat.allCases.map {
+                ($0, Text(verbatim: $0.rawValue.uppercased()))
+            })
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: colorFormat.rawValue.uppercased())
+                    .font(.workSans(.caption, weight: .semibold))
+                AppIcon.chevronDown.image(size: 12)
+            }
+            .foregroundStyle(Color.penpotIconGray)
+            .frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Select color space")
     }
 
     /// The board down to the shape's parent, each a tap away.
@@ -258,13 +274,136 @@ struct InspectPanel: View {
         }
     }
 
+    // MARK: - Styles
+
+    /// Penpot's Styles tab (`styles.cljs`): a box per panel, folding with Penpot's arrow, its
+    /// CSS shorthand behind a copy button; then the exports.
+    private var styles: some View {
+        let panels = InspectStyles.panels(selectedID, objects: objects, context: stylesContext,
+                                          format: colorFormat, server: appState.client?.baseURL)
+        return VStack(spacing: 16) {
+            ForEach(panels, id: \.kind) { panel in
+                stylePanel(panel)
+            }
+            exportSection
+        }
+    }
+
+    private func stylePanel(_ panel: InspectStyles.Panel) -> some View {
+        let collapsed = collapsedStyles.contains(panel.kind)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        if collapsed { collapsedStyles.remove(panel.kind) } else { collapsedStyles.insert(panel.kind) }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        (collapsed ? AppIcon.chevronRight : AppIcon.chevronDown).image(size: 12)
+                            .foregroundStyle(Color.penpotIconGray)
+                            .frame(width: 16, height: 24)
+                        sectionTitle(styleTitle(panel.kind))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(collapsed ? Text("Collapsed") : Text("Expanded"))
+                if let shorthand = panel.shorthand, !shorthand.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Button { copy(shorthand) } label: { AppIcon.copy.image(size: 14) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.penpotIconGray)
+                        .frame(width: 32, height: 24)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel("Copy CSS shorthand to clipboard")
+                }
+            }
+            if !collapsed {
+                ForEach(Array(panel.groups.enumerated()), id: \.offset) { _, rows in
+                    PenpotCard {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                            if index > 0 { PenpotCardDivider() }
+                            styleRow(row)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// `style-box*`'s titles (`panel->title`).
+    private func styleTitle(_ kind: InspectStyles.PanelKind) -> Text {
+        switch kind {
+        case .token: Text("Token Sets & Themes")
+        case .variant: Text("Variant Properties")
+        case .geometry: Text("Size and position")
+        case .fill: Text("Fill")
+        case .stroke: Text("Stroke")
+        case .text: Text("Text")
+        case .blur: Text("Blur")
+        case .shadow: Text("Shadow")
+        case .layout: Text("Layout")
+        case .visibility: Text("Visibility")
+        // English in Penpot too.
+        case .flexElement: Text(verbatim: "Flex Element")
+        case .gridElement: Text(verbatim: "Grid Element")
+        case .layoutElement: Text(verbatim: "Layout Element")
+        case .svg: Text(verbatim: "SVG")
+        }
+    }
+
+    /// `properties-row*` / `color-properties-row*`: a token's name in the accent color with
+    /// what it resolves to beneath (Penpot's tooltip), a color's swatch.
+    @ViewBuilder
+    private func styleRow(_ row: InspectStyles.Row) -> some View {
+        let label = Group {
+            if row.style == .text {
+                Text(verbatim: row.detail)
+                    .font(.workSans(.footnote))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+            } else {
+                PenpotCardRow(showsChevron: false) {
+                    Text(verbatim: row.term)
+                        .font(.workSans(.footnote))
+                        .foregroundStyle(.secondary)
+                } trailing: {
+                    HStack(spacing: 6) {
+                        if case .color(let paint) = row.style { Swatch(paint: paint) }
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(verbatim: row.detail)
+                                .font(.workSans(.footnote, weight: row.token == nil ? .regular : .medium))
+                                .foregroundStyle(row.token == nil ? Color.primary : Color.penpotAccent)
+                                .multilineTextAlignment(.trailing)
+                            if let token = row.token {
+                                Text(verbatim: token.resolved)
+                                    .font(.workSans(.caption))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.trailing)
+                                    .accessibilityLabel(Text("Resolved value: \(token.resolved)"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let text = row.copy {
+            Button { copy(text) } label: { label }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Copy to clipboard"))
+        } else {
+            label
+        }
+    }
+
     // MARK: - Annotation and exports
 
     /// `annotation*`: what the designer noted on the component the shape is a copy or the
     /// main of, its title copying it.
     @ViewBuilder
     private var annotationSection: some View {
-        if let annotation = annotations?.annotation(of: shape) {
+        if let annotation = libraries?.annotation(of: shape) {
             section(Text("Annotation"), copy: annotation) {
                 Text(verbatim: annotation)
                     .font(.workSans(.footnote))
@@ -529,6 +668,10 @@ struct InspectPanel: View {
             PenpotCardDivider()
             valueRow(Text(verbatim: "Text Transform"), transformName(run.textTransform),
                      copy: "text-transform: \(run.textTransform);")
+        }
+        if run.listStyleType == "disc" {
+            PenpotCardDivider()
+            valueRow(Text(verbatim: "List Style"), Text("Disc"), copy: "list-style-type: disc;")
         }
         ForEach(Array(run.fills.enumerated()), id: \.offset) { _, paint in
             PenpotCardDivider()

@@ -137,6 +137,12 @@ asset-catalog JSON are deliberately excluded as noise.
   the app's screens: another account's requests carry its token by hand
   (`ShortcutClient`). The user's own Log Out and removing an account forget both; a file
   the server says is gone leaves them.
+- **Handoff** (`App/Handoff.swift`): the file, page, board, player and share link screens
+  offer their Penpot link as an `NSUserActivity` (`io.github.girafic.viewerforpenpot.viewing`,
+  `webpageURL`; declared in `NSUserActivityTypes`): a Mac opens it in its browser (the
+  workspace with `page-id`/`board-id`, the view mode with `frame-id`), another iPhone in the
+  app (`onContinueUserActivity` → `AppState.open`). A share link's player hands over the
+  link itself. The Simulator can't show Handoff; it needs two devices on one Apple Account.
 - **ShareExtension/** — "Share → Viewer" (`ViewerShare` target,
   `io.github.girafic.viewerforpenpot.share`): the first Penpot link among what another app
   shares (a URL, or text with one) goes to the app as `viewerforpenpot://open?url=`. A
@@ -407,6 +413,14 @@ with equal evidence:
   (`backdrop`, only on pages that have one) and draws a blurred copy of it, cut to the
   shape, before the shape. Its sigma is render-wasm's `0.57735 × value + 0.5`; layer blur
   keeps the classic renderer's `stdDeviation = value`.
+- **Bullet lists** (Penpot 2.21, `listStyleType: "disc"` on a paragraph; only render-wasm
+  draws them, `list_marker`): a dot of radius 0.16 × font size (at least 1.5) in the first
+  run's paint (an empty item borrows the item before), centred 0.32 × font size above the
+  baseline, 0.33 × font size before the text box (after it in RTL), so outside the box
+  (`bulletReach` grows `visualBounds`). **WebKit misplaces positioned elements inside a
+  `foreignObject`**: with `position: relative/absolute` the bullets and their whole
+  paragraphs landed off the board. So a bullet is an unpositioned inline-block pulled out
+  by a negative `margin-inline-start`.
   Raise `BoardPreviewRenderer.Key.renderVersion` when renders change, or the cache keeps
   showing the old ones.
 - **Files nobody opened in the editor carry stale geometry.** Imported files (Carbon-v48)
@@ -449,8 +463,15 @@ with equal evidence:
   The server writes transit `json-verbose` (`{"~:type":"~:file-change","~:revn":20,…}`),
   reads either form; the client sends `subscribe-file` and gets `file-change` (with the
   changes: page ids, shape ids), `join-file`/`presence`/`leave-file`/`disconnect` (who
-  else has the file open) and `file-restored`/`file-deleted`. A session never hears its
-  own messages. **Comments send nothing**, so open boards, canvases and players fetch
+  else has the file open), `pointer-update` (where their pointer is: `page-id`,
+  `position` in canvas coordinates) and `file-restored`/`file-deleted`. A session never
+  hears its own messages. The page canvas draws the others' pointers as Penpot's
+  workspace does (`session-cursor*`, `viewport/presence.cljs`): its pencil path in the
+  session's color (the first free one of `presence-palette`), the name beside it (over 16
+  characters cut to 12 + "..."), gone 5 s after the last move (`LiveFile.pointers`,
+  `PresenceCursorView`). To see them without a second person, a script can log a demo
+  account in, open the socket with its cookie and send `subscribe-file` and
+  `pointer-update`s (Node has a global `WebSocket`). **Comments send nothing**, so open boards, canvases and players fetch
   their threads every 20 s. `LiveFile` fetches each touched page again (`get-page`),
   marks the boards whose shapes changed (their subtrees' JSON fingerprints, or the
   changes' shape ids before it has the earlier page) and gives only those a new render
@@ -460,7 +481,18 @@ with equal evidence:
 - **The Inspect mode is Penpot's view-mode Inspect** (`ui/inspect/*`): a tap picks the
   innermost shape under the finger (each shape takes the pointer itself; groups only
   through their children; a board where none of its children is, clipping them), the
-  path above the tabs reaches the parents. The Info tab follows `type->options` (images,
+  path above the tabs reaches the parents. Tabs as in Penpot since 2.12 (`inspect-styles`):
+  Layers, **Styles** (the default), Computed (the older Info) and Code. The **Styles tab**
+  is `styles.cljs` (`InspectStyles`): `type->panel-group` per shape type (a variant
+  container or a variant copy gets Variant Properties first), "Token Sets & Themes" where
+  the file has active themes or sets, and each value's **applied design token**
+  (`appliedTokens`, its name in the accent color, what it resolves to beneath; a tap
+  copies the name). A fill's or stroke's color token counts only on the first one and only
+  where it resolves to that color; a color row copies the token, else the library color's
+  name, else `css-term: value;` with Penpot's quirk ("Font Color" → `font--color`); each
+  panel's copy button copies Penpot's shorthand (`border-radius: 8px 8px 8px 8px;`, the
+  stroke's `border` plus `border-image` and per-side widths, checked by running Penpot's
+  `generate-stroke-shorthand` in the devenv). The Computed tab follows `type->options` (images,
   booleans and imported SVG get only their size, Penpot shows them nothing), the rows
   are `InspectCSS`, a port of `util/code_gen/style_css*.cljs` from `upstream/develop`
   (the local `~/DEV/penpot` checkout is a fork branch with extra motion code): CSS
@@ -511,6 +543,13 @@ with equal evidence:
   `border` plus `border-image`, or SVG where `border-image` can't draw it (round corners,
   not solid). Penpot's own `gradient-border-image-unfit?` calls the shape as a function,
   which a shape *record* isn't: on develop, Inspect throws for such a stroke.
+- **Token themes can be switched in the token view, for looking only** (`TokenThemeChoices`,
+  per file while the app runs; Penpot's theme switch writes the file, the app doesn't): a
+  picker per theme group, one theme each (`TokenLibrary.themeGroups`, `activating`, which
+  turns on the chosen themes' sets plus Penpot's hidden theme), "Only here: the file keeps
+  its own themes." with a way back. The Styles tab resolves tokens under the same themes,
+  but matches a fill's color token under the file's own (`Context.ownTokens`): under
+  another theme it resolves to another color.
 - The page canvas is native (`PageCanvasView`): boards at their selrect positions in a
   `UIScrollView`, plus **islands**: root shapes outside any board, grouped by proximity
   (`PenpotSVG.islands`) and drawn like boards (id `island-<lowest shape id>` through
@@ -806,15 +845,16 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 327 tests across 30 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 338 tests across 31 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
 the websocket messages (one captured from a devenv), a file's library and its tokens,
 Penpot's link formats, a share link's bundle, the exporter's job bodies and joined
 PDFs, the file's search index, files kept offline, a version against the file now,
-Inspect's distances between two shapes, its exports and its HTML (against Penpot's own
-output) and SVG, the files for iOS search, and a WebKit SVG→PDF
+Inspect's distances between two shapes, its exports, its Styles tab (shorthands against
+Penpot's own) and its HTML (against Penpot's own output) and SVG, tokens under another
+theme, Handoff's links, the files for iOS search, and a WebKit SVG→PDF
 probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

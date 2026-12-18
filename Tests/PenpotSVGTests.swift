@@ -474,4 +474,37 @@ final class PenpotSVGTests: XCTestCase {
         ]])
         XCTAssertFalse(html.contains("#abcdef"))
     }
+
+    /// Penpot 2.21's list paragraphs get a bullet as its WebGL renderer draws one: radius
+    /// 0.16 font sizes, centre 0.32 above the baseline, 0.33 before the text box; an empty
+    /// item borrows the item before's paint; logical margins hang it after the text right to
+    /// left. Nothing is positioned: WebKit misplaces positioned elements in a foreignObject.
+    func testListParagraphsGetBullets() throws {
+        func paragraph(_ text: String?, list: Bool, dir: String? = nil) -> [String: Any] {
+            var node: [String: Any] = ["type": "paragraph", "children": text.map {
+                [["text": $0, "fontSize": "20", "fills": [["fillColor": "#ff0000", "fillOpacity": 1]]]]
+            } ?? []]
+            if list { node["listStyleType"] = "disc" }
+            if let dir { node["textDirection"] = dir }
+            return node
+        }
+        let text: [String: Any] = [
+            "id": "t", "type": "text", "parentId": "board",
+            "selrect": ["x": 50, "y": 10, "width": 200, "height": 100],
+            "content": ["type": "root", "children": [[
+                "type": "paragraph-set",
+                "children": [paragraph("Intro", list: false), paragraph("One", list: true),
+                             paragraph(nil, list: true), paragraph("Three", list: true, dir: "rtl")],
+            ]]],
+        ]
+        let html = try svg([text])
+        let bullets = html.components(separatedBy: "border-radius:50%").count - 1
+        XCTAssertEqual(bullets, 3, "one per list item, none for the plain paragraph")
+        XCTAssertTrue(html.contains("display:inline-block;width:6.4px;height:6.4px;margin-inline-start:-13px;margin-inline-end:6.6px;vertical-align:3.2px;border-radius:50%;background:rgba(255,0,0,1)"), html)
+        XCTAssertFalse(html.contains("position:"), "WebKit misplaces positioned elements in a foreignObject")
+        // The bullets lie outside the text's box: what it paints on includes them.
+        let page = try self.page([text])
+        let bounds = try XCTUnwrap(page.visualBounds(of: "t"))
+        XCTAssertLessThanOrEqual(bounds.minX, 50 - 13)
+    }
 }

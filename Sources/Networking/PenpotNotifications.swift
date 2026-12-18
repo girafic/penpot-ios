@@ -3,7 +3,9 @@ import Foundation
 /// Penpot's notification websocket (`/ws/notifications`, `app.http.websocket`), the one
 /// its workspace keeps open: subscribed to a file, it says when someone saves a change
 /// (`file-change`, the changes themselves included), who else has the file open
-/// (`join-file`, `presence`, `leave-file`, `disconnect`) and when it is restored or deleted.
+/// (`join-file`, `presence`, `leave-file`, `disconnect`), where their pointer is on which
+/// page (`pointer-update`, what Penpot's workspace draws as their cursors) and when the file
+/// is restored or deleted.
 /// Comments send nothing there.
 ///
 /// The server writes transit `json-verbose` (`app.util.websocket`): plain JSON objects whose
@@ -23,6 +25,8 @@ enum PenpotNotifications {
         case present(sessionID: String, profileID: String)
         /// A session closed the file.
         case left(sessionID: String)
+        /// Where another session's pointer is: on a page, in canvas coordinates.
+        case pointer(sessionID: String, profileID: String, pageID: String, x: Double, y: Double)
         /// A version was restored: everything changed.
         case restored
         case deleted
@@ -192,6 +196,12 @@ enum PenpotNotifications {
         case "leave-file", "disconnect":
             guard let session = message["session-id"] as? String else { return nil }
             return .left(sessionID: session)
+        case "pointer-update":
+            guard let session = message["session-id"] as? String, let profile = message["profile-id"] as? String,
+                  let page = message["page-id"] as? String, let position = message["position"] as? [String: Any],
+                  let x = (position["x"] as? NSNumber)?.doubleValue, let y = (position["y"] as? NSNumber)?.doubleValue
+            else { return nil }
+            return .pointer(sessionID: session, profileID: profile, pageID: page, x: x, y: y)
         case "file-restored":
             return .restored
         case "file-deleted":

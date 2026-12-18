@@ -375,6 +375,33 @@ struct TokenLibrary: Codable, Equatable {
 
     func isActive(_ set: TokenSet) -> Bool { activeSets.contains(set.name) }
 
+    /// Penpot's theme for sets turned on by hand, not one to pick.
+    static let hiddenThemeID = "__PENPOT__HIDDEN__TOKEN__THEME__/__PENPOT__HIDDEN__TOKEN__THEME__"
+
+    /// The themes one picks from, by group (Penpot allows one active theme per group), in
+    /// the file's order; a theme without a group in a group of its own name "".
+    var themeGroups: [(group: String, themes: [Theme])] {
+        var order: [String] = []
+        var groups: [String: [Theme]] = [:]
+        for theme in themes where theme.id != Self.hiddenThemeID {
+            let group = theme.group ?? ""
+            if groups[group] == nil { order.append(group) }
+            groups[group, default: []].append(theme)
+        }
+        return order.map { ($0, groups[$0] ?? []) }
+    }
+
+    /// The library with the themes `ids` (`group/name`) active instead of the file's: the
+    /// sets they turn on, as Penpot's theme switch turns them on, plus those turned on by
+    /// hand. Only for looking; the file keeps its own.
+    func activating(_ ids: [String]) -> TokenLibrary {
+        var copy = self
+        copy.activeThemes = ids
+        let chosen = Set(ids + [Self.hiddenThemeID])
+        copy.activeSets = Array(Set(themes.filter { chosen.contains($0.id) }.flatMap(\.sets)))
+        return copy
+    }
+
     /// The tokens values resolve against: the active sets in order, later ones winning,
     /// then `set` itself (Penpot's tokens panel merges the selected set over them).
     func resolver(selecting set: TokenSet?) -> TokenResolver {
@@ -672,34 +699,48 @@ enum JSONValue: Codable, Equatable {
     }
 }
 
-/// The annotations of the components a file's shapes come from, for Inspect (Penpot's
-/// `get-component-annotation`): the file's own components and those of its libraries, from
-/// the outlines the app keeps (``FileOutlineCache``, or a copy kept offline). The file is
-/// open, so its own is there; a library only once it was opened here too, since `get-file`
-/// of a design system can be hundreds of MB. Each file's are read once.
-final class ComponentAnnotations {
+/// The libraries Inspect reads beside the page: the file's own and those its shapes come from,
+/// from the outlines the app keeps (``FileOutlineCache``, or a copy kept offline). The file
+/// is open, so its own is there; a library only once it was opened here too, since `get-file`
+/// of a design system can be hundreds of MB. Each file's assets are read once.
+///
+/// They give the component's annotation (Penpot's `get-component-annotation`) and what the
+/// Styles tab names: the file's tokens, a library color's or typography's name.
+final class InspectLibraries {
     let fileID: String
     let server: URL
-    private var byFile: [String: [String: String]] = [:]
+    private var assetsByFile: [String: FileAssets?] = [:]
 
     init(fileID: String, server: URL) {
         self.fileID = fileID
         self.server = server
     }
 
+    /// The assets of the file `id` (the file's own for nil), if the app keeps its outline.
+    func assets(_ id: String? = nil) -> FileAssets? {
+        let file = id ?? fileID
+        if let known = assetsByFile[file] { return known }
+        let outline = FileOutlineCache.shared.entry(server: server, fileID: file)?.outline
+            ?? OfflineStore.shared.outline(server: server, fileID: file)?.outline
+        assetsByFile[file] = outline?.assets
+        return outline?.assets
+    }
+
     /// The annotation of the component `shape` is a copy or the main of (its
     /// `componentFile` and `componentId`), if it has one.
     func annotation(of shape: [String: Any]) -> String? {
         guard let componentID = shape["componentId"] as? String else { return nil }
-        let file = shape["componentFile"] as? String ?? fileID
-        if byFile[file] == nil { byFile[file] = Self.annotations(server: server, fileID: file) }
-        return byFile[file]?[componentID]
+        return Self.annotations(of: assets(shape["componentFile"] as? String))[componentID]
     }
 
-    static func annotations(server: URL, fileID: String) -> [String: String] {
-        let outline = FileOutlineCache.shared.entry(server: server, fileID: fileID)?.outline
-            ?? OfflineStore.shared.outline(server: server, fileID: fileID)?.outline
-        return annotations(of: outline?.assets)
+    /// The Styles tab's context: the file's tokens (under `themes`, where some were picked
+    /// in the token view) and components, the libraries' names.
+    func stylesContext(themes: [String]? = nil) -> InspectStyles.Context {
+        InspectStyles.Context(
+            assets: assets(),
+            themes: themes,
+            colorName: { [weak self] id, file in self?.assets(file)?.colors.first { $0.id == id }?.name },
+            typographyName: { [weak self] id, file in self?.assets(file)?.typographies.first { $0.id == id }?.name })
     }
 
     /// Component id → annotation, the empty ones left out.

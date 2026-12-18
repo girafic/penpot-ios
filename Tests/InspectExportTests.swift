@@ -70,7 +70,7 @@ final class InspectExportTests: XCTestCase {
          {"id": "c3", "name": "Icon"}]
         """#
         let components = try JSONDecoder().decode([LibraryComponent].self, from: Data(json.utf8))
-        let annotations = ComponentAnnotations.annotations(of: FileAssets(components: components))
+        let annotations = InspectLibraries.annotations(of: FileAssets(components: components))
         XCTAssertEqual(annotations, ["c1": "Tap opens the plant."])
     }
 

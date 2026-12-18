@@ -73,6 +73,9 @@ struct FileViewerView: View {
 
     var body: some View {
         content
+            // Handoff: the file in Penpot's editor on the Mac.
+            .handoff(Handoff.workspaceURL(server: appState.client?.baseURL, fileID: file.id, teamID: teamID),
+                     title: fileName)
             .navigationTitle(fileName)
             .navigationBarTitleDisplayMode(.inline)
             // While picking boards, only Cancel leaves: no way back mid-selection.

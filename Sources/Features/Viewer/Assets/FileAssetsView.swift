@@ -267,7 +267,7 @@ struct FileAssetsView: View {
 
     @ViewBuilder
     private var tokensContent: some View {
-        if let tokens = assets.tokens, let set = selectedSet(in: tokens) {
+        if let tokens = TokenThemeChoices.shared.tokens(assets.tokens, fileID: fileID), let set = selectedSet(in: tokens) {
             let resolver = tokens.resolver(selecting: set)
             PenpotCard {
                 PenpotCardRow(showsChevron: false) {
@@ -278,16 +278,28 @@ struct FileAssetsView: View {
                         set: { selectedSetName = $0 }
                     ), options: tokens.sets.map { ($0.name, Text(verbatim: $0.name)) })
                 }
-                if !tokens.activeThemes.isEmpty {
+                // One theme per group, as Penpot's theme switch picks them.
+                ForEach(tokens.themeGroups, id: \.group) { group in
                     PenpotCardDivider()
                     PenpotCardRow(showsChevron: false) {
-                        Text("Themes")
+                        group.group.isEmpty ? Text("Theme") : Text(verbatim: group.group)
                     } trailing: {
-                        Text(verbatim: tokens.activeThemes.map { $0.split(separator: "/").last.map(String.init) ?? $0 }
-                                .joined(separator: ", "))
-                            .font(.workSans(.footnote))
-                            .multilineTextAlignment(.trailing)
+                        PenpotMenuPicker(title: "Theme", selection: Binding(
+                            get: { group.themes.first { tokens.activeThemes.contains($0.id) }?.id ?? "" },
+                            set: { pick(theme: $0, in: group.themes, tokens: tokens) }
+                        ), options: [("", Text("None"))] + group.themes.map { ($0.id, Text(verbatim: $0.name)) })
                     }
+                }
+            }
+            if TokenThemeChoices.shared.themes(for: fileID) != nil {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("Only here: the file keeps its own themes.")
+                        .font(.workSans(.footnote))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("File's themes") { TokenThemeChoices.shared.set(nil, for: fileID) }
+                        .buttonStyle(.penpot(.link))
                 }
             }
             if !tokens.isActive(set) {
@@ -323,6 +335,15 @@ struct FileAssetsView: View {
                 }
             }
         }
+    }
+
+    /// Makes `id` the active theme of its group (none for ""), for looking only.
+    private func pick(theme id: String, in group: [TokenLibrary.Theme], tokens: TokenLibrary) {
+        let others = Set(group.map(\.id))
+        var active = tokens.activeThemes.filter { !others.contains($0) }
+        if !id.isEmpty { active.append(id) }
+        let own = assets.tokens?.activeThemes ?? []
+        TokenThemeChoices.shared.set(Set(active) == Set(own) ? nil : active, for: fileID)
     }
 
     /// The picked set, else the first active one, else the first.

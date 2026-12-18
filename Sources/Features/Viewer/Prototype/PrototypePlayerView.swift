@@ -102,6 +102,16 @@ struct PrototypePlayerView: View {
     }
 
     var body: some View {
+        playerBody
+            // Handoff: the board playing in Penpot's view mode on the Mac; a share link's
+            // player hands over the link itself (``SharedLinkView``).
+            .handoff(shareLinkClient == nil
+                     ? Handoff.viewModeURL(server: appState.client?.baseURL, fileID: fileID,
+                                           pageID: selectedPageID, boardID: currentBoardID)
+                     : nil, title: title)
+    }
+
+    private var playerBody: some View {
         NavigationStack {
             // The board picker sits below the stage, not over it: a SwiftUI view over the
             // hosted UIKit stage doesn't get its taps.

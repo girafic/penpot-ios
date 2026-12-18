@@ -101,6 +101,12 @@ enum InspectCSS {
         Generator(objects: [:], format: .hex, server: nil).isAnyLayout(shape)
     }
 
+    /// "blend-mode" → "blendMode", the JSON key.
+    static func camel(_ property: String) -> String { Generator.camel(property) }
+
+    /// `stroke-per-side-widths`: top, right, bottom, left when the sides differ.
+    static func perSideWidths(_ stroke: Object?) -> [Double?]? { Generator.perSideWidths(stroke) }
+
     /// `uc/gradient->css` for a gradient whose points are relative to a box of `size`.
     static func gradient(_ gradient: Object, size: CGSize?) -> String {
         Generator.gradient(gradient, size: size)
