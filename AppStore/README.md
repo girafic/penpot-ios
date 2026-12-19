@@ -83,6 +83,17 @@ App Store Connect wants two iPhone sizes, 3–10 screenshots each per language:
   `screenshots/<locale>/6.3-inch/` holds the same images scaled down.
 - **iPhone Duo** (outer 1398 × 2034, inner 2007 × 2853): only required from April 2027
   for builds with the iOS 27.1 SDK or later.
+- **iPad 13-inch, 2752 × 2064** (landscape): only needed once the app supports iPad
+  (`TARGETED_DEVICE_FAMILY` stays "1" until that is decided). `screenshots/<locale>/iPad-13-inch/`,
+  taken 2026-12-19 on the iPad Pro 13-inch (M5) Simulator (a command-line iPad build) with
+  the demo account and the same file: the canvas with the page sidebar and the comments
+  list, a board between its boards and comments sidebars, Inspect with the layers and the
+  distance between two layers, the contrast check in dark mode, the player with its boards
+  panel, the dashboard sidebar, the assets, the search. Turn off windowed apps first
+  (Settings → Multitasking & Gestures → Full Screen Apps), or iPadOS 26 draws the window's
+  resize handle in the corner. The iPad status bar shows the date in the simulator's own
+  language: switch it (`xcrun simctl spawn <device> defaults write -g AppleLanguages -array
+  en-US`, `AppleLocale en_US`, reboot the simulator) for each locale.
 
 They were taken for 1.2 (2026-11-30) on the
 iPhone 17 Pro Max Simulator with the demo account and the file "Café Linde – iPhone
