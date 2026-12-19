@@ -57,6 +57,19 @@ struct PageCanvasView: View {
 
     @State private var showsLiveCanvas = false
     @State private var barWidth: CGFloat?
+    /// Penpot's "Show comments list": the threads in a sidebar, on wide screens.
+    @AppStorage("comments.showsList") private var showsCommentsList = false
+
+    /// The pages and boards on the left, Penpot's workspace sidebar: where the canvas keeps
+    /// room enough beside it (an iPad, not a phone in landscape).
+    private static let pageSidebarWidth: CGFloat = 260
+    private static let minimumCanvasWidth: CGFloat = 640
+    private var showsCommentSidebar: Bool { WideLayout.isWide(barWidth) && showsCommentsList }
+    private var showsPageSidebar: Bool {
+        guard WideLayout.isWide(barWidth), let width = barWidth else { return false }
+        let right = showsCommentSidebar ? WideLayout.sidebarWidth(in: width) : 0
+        return width - Self.pageSidebarWidth - right >= Self.minimumCanvasWidth
+    }
     @State private var showsPlayer = false
     /// How many islands the page has; `nil` until its data is loaded.
     @State private var islandCount: Int?
@@ -125,54 +138,82 @@ struct PageCanvasView: View {
                                           pageID: page.id), title: page.name)
     }
 
+    /// The page's boards and islands on its canvas color, the pins over them.
+    private var canvas: some View {
+        ZStack {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+            if let client = appState.client {
+                PageCanvasRepresentable(
+                    pageID: page.id,
+                    boards: page.boards,
+                    thumbnails: thumbnails,
+                    renders: BoardRenders(client: client, fileID: fileID, revision: revision,
+                                          profileID: appState.profile?.id
+                                            ?? UUID().uuidString.lowercased(),
+                                          teamID: teamID,
+                                          boardRevisions: liveBoardRevisions,
+                                          pageRevision: live?.pageRevision(page.id)),
+                    liveRevision: live?.pageRevision(page.id),
+                    pins: pins,
+                    cursors: cursors,
+                    isPlacingComment: addMode,
+                    focus: focus?.pageID == page.id ? focus : nil,
+                    onIslands: { islandCount = $0 },
+                    onSelectThread: { selectedThread = $0 },
+                    onMoveThread: { thread, position, frameID in
+                        Task { await moveThread(thread, to: position, frameID: frameID) }
+                    },
+                    onPlaceComment: { position, frameID in
+                        addMode = false
+                        newComment = PendingComment(position: position, frameID: frameID)
+                    })
+                    // Another page is another canvas.
+                    .id(page.id)
+                    .background(Color(uiColor: canvasColor))
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            if page.boards.isEmpty {
+                switch islandCount {
+                case nil:
+                    PencilLoaderView()
+                        .frame(width: 64)
+                case 0:
+                    // On the page's color, not the app's: light or dark text to suit.
+                    Text("No boards on this page")
+                        .font(.workSans(.footnote))
+                        .foregroundStyle(.secondary)
+                        .environment(\.colorScheme, canvasColor.isDark ? .dark : .light)
+                default:
+                    EmptyView()
+                }
+            }
+        }
+    }
+
     private var canvasBody: some View {
         NavigationStack {
-            ZStack {
-                Color(.systemGroupedBackground).ignoresSafeArea()
-                if let client = appState.client {
-                    PageCanvasRepresentable(
-                        pageID: page.id,
-                        boards: page.boards,
-                        thumbnails: thumbnails,
-                        renders: BoardRenders(client: client, fileID: fileID, revision: revision,
-                                              profileID: appState.profile?.id
-                                                ?? UUID().uuidString.lowercased(),
-                                              teamID: teamID,
-                                              boardRevisions: liveBoardRevisions,
-                                              pageRevision: live?.pageRevision(page.id)),
-                        liveRevision: live?.pageRevision(page.id),
-                        pins: pins,
-                        cursors: cursors,
-                        isPlacingComment: addMode,
-                        focus: focus,
-                        onIslands: { islandCount = $0 },
-                        onSelectThread: { selectedThread = $0 },
-                        onMoveThread: { thread, position, frameID in
-                            Task { await moveThread(thread, to: position, frameID: frameID) }
-                        },
-                        onPlaceComment: { position, frameID in
-                            addMode = false
-                            newComment = PendingComment(position: position, frameID: frameID)
-                        })
-                        // Another page is another canvas.
-                        .id(page.id)
-                        .background(Color(uiColor: canvasColor))
-                        .ignoresSafeArea(edges: .bottom)
-                }
-                if page.boards.isEmpty {
-                    switch islandCount {
-                    case nil:
-                        PencilLoaderView()
-                            .frame(width: 64)
-                    case 0:
-                        // On the page's color, not the app's: light or dark text to suit.
-                        Text("No boards on this page")
-                            .font(.workSans(.footnote))
-                            .foregroundStyle(.secondary)
-                            .environment(\.colorScheme, canvasColor.isDark ? .dark : .light)
-                    default:
-                        EmptyView()
+            HStack(spacing: 0) {
+                if showsPageSidebar {
+                    PageSidebar(pages: canvasPages, pageID: $pageID, boards: page.boards) { board in
+                        let rect = board.selrect
+                        focus = CanvasFocus(pageID: page.id, position: Point(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2),
+                                            rect: CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height))
                     }
+                    .frame(width: Self.pageSidebarWidth)
+                    // The bar and the status bar follow the canvas color: so do the sidebars
+                    // under them, or the clock vanished over a light sidebar on a dark page.
+                    .environment(\.colorScheme, canvasColor.isDark ? .dark : .light)
+                    Divider()
+                }
+                canvas
+                if showsCommentSidebar {
+                    Divider()
+                    CommentListSidebar(threads: threads, fileID: fileID, profiles: profiles, boardID: "", pageID: page.id,
+                                       onSelect: showThread) {
+                        withAnimation { showsCommentsList = false }
+                    }
+                    .frame(width: WideLayout.sidebarWidth(in: barWidth))
+                    .environment(\.colorScheme, canvasColor.isDark ? .dark : .light)
                 }
             }
             .trackingWidth($barWidth)
@@ -223,8 +264,15 @@ struct PageCanvasView: View {
                                 }
                             }
                         }
-                        Button { showsThreadList = true } label: {
-                            AppIcon.comments.label("Comments in this file")
+                        if WideLayout.isWide(barWidth) {
+                            // Penpot's view mode: a sidebar beside the canvas.
+                            Button { withAnimation { showsCommentsList.toggle() } } label: {
+                                PenpotMenuCheckLabel(label: Text("Show comments list"), isOn: showsCommentsList)
+                            }
+                        } else {
+                            Button { showsThreadList = true } label: {
+                                AppIcon.comments.label("Comments in this file")
+                            }
                         }
                         Button { showsLiveCanvas = true } label: {
                             AppIcon.externalLink.label("Open live canvas")
@@ -270,12 +318,7 @@ struct PageCanvasView: View {
             }
             .sheet(isPresented: $showsThreadList) {
                 CommentThreadListSheet(threads: threads, fileID: fileID, profiles: profiles, boardID: "", pageID: page.id,
-                                       onSelect: { thread in
-                    if thread.pageId == page.id, let position = thread.position {
-                        focus = CanvasFocus(position: position)
-                    }
-                    selectedThread = thread
-                })
+                                       onSelect: showThread)
             }
             .sheet(item: $newComment) { pending in
                 NewCommentSheet(fileID: fileID, pageID: page.id, frameID: pending.frameID,
@@ -341,6 +384,14 @@ struct PageCanvasView: View {
         }
     }
 
+    /// A thread picked in the list: its pin in the middle, the thread open.
+    private func showThread(_ thread: CommentThread) {
+        if thread.pageId == page.id, let position = thread.position {
+            focus = CanvasFocus(pageID: page.id, position: position)
+        }
+        selectedThread = thread
+    }
+
     private func loadComments() async {
         guard let client = appState.client else { return }
         // "Only yours"/"Mentions" need the profile id (see BoardDetailView.load).
@@ -363,7 +414,11 @@ struct PageCanvasView: View {
 /// A request to bring a canvas position to the middle of the screen; a new one each time.
 struct CanvasFocus {
     let id = UUID()
+    /// The page it is on: another page's canvas never takes it.
+    let pageID: String
     let position: Point
+    /// A board (canvas units) to fit into the view instead of zooming around `position`.
+    var rect: CGRect? = nil
 }
 
 private struct PageCanvasRepresentable: UIViewRepresentable {
@@ -408,7 +463,11 @@ private struct PageCanvasRepresentable: UIViewRepresentable {
         view.setCursors(cursors)
         if let focus, focus.id != context.coordinator.handledFocus {
             context.coordinator.handledFocus = focus.id
-            view.focus(on: focus.position)
+            if let rect = focus.rect {
+                view.focus(onBoard: rect)
+            } else {
+                view.focus(on: focus.position)
+            }
         }
     }
 }
@@ -795,6 +854,32 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         let size = CGSize(width: scrollView.bounds.width / scale, height: scrollView.bounds.height / scale)
         scrollView.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
                                    width: size.width, height: size.height), animated: true)
+    }
+
+    /// Fits a board (canvas units) into the view, with a little room around it.
+    func focus(onBoard rect: CGRect) {
+        guard baseScale > 0 else {
+            pendingFocus = Point(x: rect.midX, y: rect.midY)
+            return
+        }
+        hasMoved = true
+        // By hand: `zoom(to:)` placed the board off centre by the insets that centre a small
+        // page, and cut its bottom.
+        let bounds = scrollView.bounds.size
+        let fitted = min(bounds.width / (rect.width * baseScale * 1.16), bounds.height / (rect.height * baseScale * 1.16))
+        let scale = min(scrollView.maximumZoomScale, max(scrollView.minimumZoomScale, fitted))
+        let center = contentPoint(Point(x: rect.midX, y: rect.midY))
+        UIView.animate(withDuration: 0.3) {
+            self.scrollView.zoomScale = scale
+            self.centerContent()
+            let inset = self.scrollView.contentInset
+            let content = self.scrollView.contentSize
+            let x = center.x * scale - bounds.width / 2
+            let y = center.y * scale - bounds.height / 2
+            self.scrollView.contentOffset = CGPoint(
+                x: min(max(x, -inset.left), max(-inset.left, content.width - bounds.width + inset.right)),
+                y: min(max(y, -inset.top), max(-inset.top, content.height - bounds.height + inset.bottom)))
+        }
     }
 
     /// The canvas position of the tap, on the topmost board under it; outside every board

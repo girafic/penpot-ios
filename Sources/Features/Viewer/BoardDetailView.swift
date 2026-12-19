@@ -52,8 +52,9 @@ struct BoardDetailView: View {
     @AppStorage("inspect.measureHints") private var measureHints = 0
     /// Penpot's "Show guides": the boards' layout grids and the page's guides.
     @AppStorage("board.showsGuides") private var showsGuides = false
-    /// Penpot's "Show comments list": the threads in a sidebar, on wide screens.
-    @AppStorage("board.showsCommentsList") private var showsCommentsList = false
+    /// Penpot's "Show comments list": the threads in a sidebar, on wide screens (the page
+    /// canvas and the player share it).
+    @AppStorage("comments.showsList") private var showsCommentsList = false
     /// The layer sidebar's collapsed shapes.
     @State private var collapsedLayers: Set<String> = []
     /// The grids and guides of ``inspectBoard``, worked out once per load.
@@ -136,14 +137,13 @@ struct BoardDetailView: View {
     }
 
     /// Wide enough for a sidebar: an iPad, the iPhone Duo's inner screen, landscape.
-    private var isWide: Bool { (pageWidth ?? 0) >= 600 }
-    /// Penpot's sidebars are 318 px wide (`right-sidebar-default-width`, `left-…`).
-    private static let sidebarWidth: CGFloat = 318
+    private var isWide: Bool { WideLayout.isWide(pageWidth) }
+    private static let sidebarWidth = WideLayout.sidebarWidth
     private static let boardColumnWidth: CGFloat = 200
     /// What the board keeps at least beside the sidebars.
     private static let minimumBoardWidth: CGFloat = 360
 
-    private var rightSidebarWidth: CGFloat { min(Self.sidebarWidth, (pageWidth ?? 0) * 0.45) }
+    private var rightSidebarWidth: CGFloat { WideLayout.sidebarWidth(in: pageWidth) }
     private var showsCommentSidebar: Bool { isWide && showsCommentsList && !inspecting }
     private var hasRightSidebar: Bool { isWide && (inspecting || showsCommentSidebar) }
     /// Inspecting with room for both of Penpot's sidebars: the layers on the left, the

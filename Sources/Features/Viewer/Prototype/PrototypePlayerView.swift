@@ -54,6 +54,9 @@ struct PrototypePlayerView: View {
     @State private var selectedThread: CommentThread?
     @State private var newComment: PendingComment?
     @State private var showsThreadList = false
+    /// Penpot's "Show comments list" in comments mode: the threads in a sidebar beside the
+    /// stage, on wide screens (the board detail and the page canvas share it).
+    @AppStorage("comments.showsList") private var showsCommentsList = false
     @State private var commentError: String?
     @State private var commentsTask: Task<Void, Never>?
 
@@ -95,6 +98,10 @@ struct PrototypePlayerView: View {
                                           trailingIcons: isShareLink ? 1 : 2, width: barWidth)
     }
 
+    private var showsCommentSidebar: Bool {
+        isCommenting && !isFullScreen && !isShareLink && WideLayout.isWide(barWidth) && showsCommentsList
+    }
+
     /// The page's threads, as the comment filters let them show.
     private var pins: [CommentThread] {
         settings.commentFilters.apply(threads.filter { $0.pageId == selectedPageID },
@@ -116,7 +123,19 @@ struct PrototypePlayerView: View {
             // The board picker sits below the stage, not over it: a SwiftUI view over the
             // hosted UIKit stage doesn't get its taps.
             VStack(spacing: 0) {
-                stageArea
+                HStack(spacing: 0) {
+                    stageArea
+                    // As in Penpot's view mode, only in comments mode; full screen shows the
+                    // prototype alone.
+                    if showsCommentSidebar {
+                        Divider()
+                        CommentListSidebar(threads: threads, fileID: fileID, profiles: profiles, boardID: "",
+                                           pageID: selectedPageID, onSelect: showThread) {
+                            withAnimation { showsCommentsList = false }
+                        }
+                        .frame(width: WideLayout.sidebarWidth(in: barWidth))
+                    }
+                }
                 if showsBoards, let model, !model.viewerBoards.isEmpty {
                     boardStrip(model)
                         .transition(.move(edge: .bottom))
@@ -462,7 +481,19 @@ struct PrototypePlayerView: View {
                         PenpotMenuCheckLabel(label: Text("Comments"), isOn: false)
                     }
                 }
-                Button { showsThreadList = true } label: { Text("Comments in this file") }
+                if WideLayout.isWide(barWidth) {
+                    // Penpot's view mode: a sidebar beside the stage, in comments mode.
+                    Button {
+                        withAnimation {
+                            showsCommentsList.toggle()
+                            if showsCommentsList { isCommenting = true }
+                        }
+                    } label: {
+                        PenpotMenuCheckLabel(label: Text("Show comments list"), isOn: showsCommentsList)
+                    }
+                } else {
+                    Button { showsThreadList = true } label: { Text("Comments in this file") }
+                }
             }
             // With the navigation showing, the flows have their own menu at the bottom.
             if let model, !model.flows.isEmpty, !settings.prototypeNavigation {

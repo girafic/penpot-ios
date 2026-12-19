@@ -270,7 +270,15 @@ with equal evidence:
   ⋮ replacing "Comments in this file" there, `board.showsCommentsList`). Sidebars are
   Penpot's 318 px (at most 45 % of the width), the board keeps at least 360 pt, so both
   sidebars need ~1000 pt and the board column steps aside where it doesn't fit. Below
-  600 pt the panel sits under the board. The widths come from `trackingWidth`, so the
+  600 pt the panel sits under the board. The page canvas has the comments list on the
+  right too and, where the canvas keeps 640 pt beside it (a tablet, not a phone in
+  landscape), Penpot's workspace sidebar on the left (`PageSidebar`: the pages, then the
+  page's root boards; a board is fitted into the view, `CanvasFocus.rect`, a focus only
+  ever on its own page). Its sidebars take the canvas' light or dark, as its bar and
+  status bar do: on a dark page a light sidebar hid the clock. The player shows the comments list beside the stage in comments
+  mode only, never in full screen, as Penpot's view mode; its boards stay in Penpot's
+  strip at the bottom. One setting for all three (`comments.showsList`); the widths are
+  `WideLayout`'s. The widths come from `trackingWidth`, so the
   safe areas count: a Pro Max in landscape has ~830 pt. Xcode 26.6 has no Duo simulator;
   an iPad build (`TARGETED_DEVICE_FAMILY=1,2` on the command line, never in
   `project.yml`) or a phone in landscape stands in.
