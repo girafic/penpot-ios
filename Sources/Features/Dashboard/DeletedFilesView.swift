@@ -87,6 +87,7 @@ struct DeletedFilesView: View {
                         }
                     }
                 }
+                .penpotReadableWidth(.list)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }

@@ -236,6 +236,7 @@ struct OfflineFilesView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
                 }
+                .penpotReadableWidth(.list)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }

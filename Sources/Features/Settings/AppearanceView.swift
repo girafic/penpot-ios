@@ -58,6 +58,7 @@ struct AppearanceView: View {
                     sectionFooter(Text("Uses Penpot’s new render engine (Beta) for the canvas view. It can improve performance but may be unstable on iOS — if the canvas fails while zooming, turn this off."))
                 }
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

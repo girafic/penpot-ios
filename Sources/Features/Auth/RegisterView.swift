@@ -55,6 +55,7 @@ struct RegisterView: View {
                         formSections
                     }
                 }
+                .penpotReadableWidth(.auth)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }

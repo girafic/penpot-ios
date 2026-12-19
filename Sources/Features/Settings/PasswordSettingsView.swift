@@ -71,6 +71,7 @@ struct PasswordSettingsView: View {
                 PenpotPrimaryButton(title: "Change Password", isBusy: isSubmitting, action: submit)
                     .disabled(!canSubmit)
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

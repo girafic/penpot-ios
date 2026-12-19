@@ -183,6 +183,7 @@ struct FontsView: View {
                         }
                     }
                 }
+                .penpotReadableWidth(.table)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }

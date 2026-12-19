@@ -338,6 +338,7 @@ struct TeamsView: View {
                         .padding(.horizontal, 4)
                     OfflineFileCards(files: offlineFiles)
                 }
+                .penpotReadableWidth(.list)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
@@ -419,6 +420,7 @@ struct TeamsView: View {
                         }
                     }
                 }
+                .penpotReadableWidth(.list)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }

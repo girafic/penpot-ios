@@ -103,6 +103,7 @@ struct AboutView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

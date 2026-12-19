@@ -50,6 +50,7 @@ struct ChangeEmailView: View {
                 PenpotPrimaryButton(title: "Request Change", isBusy: isSubmitting, action: submit)
                     .disabled(!canSubmit)
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

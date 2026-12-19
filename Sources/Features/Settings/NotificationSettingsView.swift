@@ -84,6 +84,7 @@ struct NotificationSettingsView: View {
 
                 PenpotPrimaryButton(title: "Save", isBusy: isSaving, action: save)
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

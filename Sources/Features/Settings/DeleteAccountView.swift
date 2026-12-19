@@ -69,6 +69,7 @@ struct DeleteAccountView: View {
                 .buttonStyle(.penpot(.destructive, fullWidth: true))
                 .disabled(!canDelete)
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

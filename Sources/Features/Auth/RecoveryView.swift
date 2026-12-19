@@ -56,6 +56,7 @@ struct RecoveryView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+                .penpotReadableWidth(.auth)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }

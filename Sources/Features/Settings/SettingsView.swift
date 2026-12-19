@@ -83,6 +83,7 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .penpotReadableWidth(.form)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
