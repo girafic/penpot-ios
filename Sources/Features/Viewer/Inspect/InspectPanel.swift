@@ -339,6 +339,7 @@ struct InspectPanel: View {
         case .fill: Text("Fill")
         case .stroke: Text("Stroke")
         case .text: Text("Text")
+        case .contrast: Text("Contrast")
         case .blur: Text("Blur")
         case .shadow: Text("Shadow")
         case .layout: Text("Layout")
@@ -371,6 +372,11 @@ struct InspectPanel: View {
                 } trailing: {
                     HStack(spacing: 6) {
                         if case .color(let paint) = row.style { Swatch(paint: paint) }
+                        if case .verdict(let passes) = row.style {
+                            (passes ? AppIcon.tick : AppIcon.closeFilled).image(size: 14)
+                                .foregroundStyle(passes ? Color.penpotAccent : Color.penpotDangerText)
+                                .accessibilityHidden(true)
+                        }
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(verbatim: row.detail)
                                 .font(.workSans(.footnote, weight: row.token == nil ? .regular : .medium))
@@ -382,6 +388,12 @@ struct InspectPanel: View {
                                     .foregroundStyle(.secondary)
                                     .multilineTextAlignment(.trailing)
                                     .accessibilityLabel(Text("Resolved value: \(token.resolved)"))
+                            }
+                            if let note = row.note {
+                                Text(verbatim: note)
+                                    .font(.workSans(.caption))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.trailing)
                             }
                         }
                     }

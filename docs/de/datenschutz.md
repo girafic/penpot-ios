@@ -82,10 +82,16 @@ Penpot-Server.
   gespeichert hat, liegen im eigenen Speicher der App, den das System nicht leert, und sind
   von Geräte-Backups ausgenommen.
 - **iOS-Suche und Kurzbefehle (iPhone):** die Namen der zuletzt geänderten Dateien Ihrer
-  Teams und der Dateien, die Sie geöffnet haben, mit Projekt und Team, damit die iOS-Suche
-  (Spotlight) sie findet und Kurzbefehle sie anbieten können. Sie bleiben auf Ihrem Gerät,
-  im Suchindex des Systems und im eigenen Speicher der App. Die Suche schalten Sie für die
-  App in deren Einstellungen für Siri und Suche in den iOS-Einstellungen aus.
+  Teams und der Dateien, die Sie geöffnet haben, mit Projekt und Team, sowie die Namen der
+  Boards in den Dateien, die Sie geöffnet haben, mit einer kleinen Vorschau, damit die
+  iOS-Suche (Spotlight) sie findet und Kurzbefehle die Dateien anbieten können. Sie bleiben
+  auf Ihrem Gerät, im Suchindex des Systems und im eigenen Speicher der App. Die Suche
+  schalten Sie für die App in deren Einstellungen für Siri und Suche in den
+  iOS-Einstellungen aus.
+- **Ohne Verbindung geschriebene Kommentare:** Ein Kommentar oder eine Antwort, die Sie
+  schreiben, während die App Ihren Server nicht erreicht, wartet auf Ihrem Gerät, im
+  eigenen Speicher der App und außerhalb von Geräte-Backups, bis sie gesendet ist. Das
+  geschieht, sobald der Server erreichbar ist. Bis dahin können Sie sie löschen.
 - **Handoff (iPhone):** Solange eine Datei, eine Seite, ein Board oder ein Prototyp
   angezeigt wird, steht ihr Penpot-Link Ihren anderen Apple-Geräten mit demselben
   Apple Account bereit, damit Ihr Mac ihn im Browser öffnen kann. Apples Handoff
@@ -109,7 +115,8 @@ beim nächsten Mal das Anmeldeformular ausfüllen:
 - Ihre letzten Suchen;
 - den gesamten Zwischenspeicher;
 - die Dateien, die es offline verfügbar gemacht hat;
-- seine Dateien in der iOS-Suche und in Kurzbefehlen;
+- seine Dateien und Boards in der iOS-Suche und in Kurzbefehlen;
+- seine Kommentare, die noch auf das Senden warten;
 - die Cookies und Website-Daten der Ansichten, die Penpots Web-App zeigen.
 
 Ihre anderen Konten bleiben angemeldet. Beendet der Server Ihre Sitzung, werden Sie ebenfalls abgemeldet. Der Zwischenspeicher

@@ -1,5 +1,6 @@
 import CoreSpotlight
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 
 /// A file the app knows of for an account: one of Penpot's recent files of a team (the ten
@@ -22,8 +23,17 @@ struct KnownFile: Codable, Hashable, Sendable {
     }
 }
 
+/// A root board of a file opened in the app, which iOS search finds too.
+struct KnownBoard: Codable, Hashable, Sendable {
+    let id: String
+    var name: String
+    let pageID: String
+    var pageName: String
+}
+
 /// The files iOS search (Spotlight) finds and Shortcuts picks from (``FileEntity``), for
-/// each account: every team's recent files and the files opened in the app.
+/// each account: every team's recent files and the files opened in the app, and the root
+/// boards of the files opened in the app (``noteBoards(accountID:fileID:boards:)``).
 ///
 /// The dashboard refreshes it (two requests per team, at most every
 /// ``refreshInterval``); opening a file adds it. Kept in Application Support, out of
@@ -36,10 +46,14 @@ actor FileDirectory {
     static let refreshInterval: TimeInterval = 30 * 60
     /// Files opened in the app, beyond the recent ones, that stay known.
     static let openedLimit = 50
+    /// Root boards of one file that iOS search finds (a design system has thousands).
+    static let boardLimit = 500
 
     private struct Stored: Codable {
         var refreshedAt: Date?
         var files: [KnownFile] = []
+        /// The root boards of files opened in the app, by file id.
+        var boards: [String: [KnownBoard]]? = nil
     }
 
     private let directory: URL?
@@ -57,6 +71,29 @@ actor FileDirectory {
 
     func file(accountID: String, fileID: String) -> KnownFile? {
         load(accountID).files.first { $0.id == fileID }
+    }
+
+    func boards(accountID: String, fileID: String) -> [KnownBoard] {
+        load(accountID).boards?[fileID] ?? []
+    }
+
+    /// The root boards of a file just opened (after ``noteOpened``), each an item of iOS
+    /// search with the newest preview the app drew of it. Indexed anew at every open:
+    /// previews drawn since then come along.
+    func noteBoards(accountID: String, fileID: String, boards: [KnownBoard], previews: [String: URL]) {
+        var stored = load(accountID)
+        guard let file = stored.files.first(where: { $0.id == fileID }) else { return }
+        let kept = Array(boards.prefix(Self.boardLimit))
+        let previous = stored.boards?[fileID] ?? []
+        var map = stored.boards ?? [:]
+        map[fileID] = kept
+        stored.boards = map
+        loaded[accountID] = stored
+        write(stored, accountID: accountID)
+        guard indexesSpotlight else { return }
+        let ids = Set(kept.map(\.id))
+        Spotlight.index(kept, of: file, accountID: accountID, previews: previews,
+                        removing: previous.filter { !ids.contains($0.id) })
     }
 
     /// Reads every team's projects and recent files again, unless that happened less than
@@ -140,9 +177,10 @@ actor FileDirectory {
 
     /// Everything of an account: its user logged out, or it was removed.
     func forget(accountID: String) {
+        let files = load(accountID).files.map(\.id)
         loaded[accountID] = nil
         if let url = fileURL(accountID) { try? FileManager.default.removeItem(at: url) }
-        if indexesSpotlight { Spotlight.remove(accountID: accountID) }
+        if indexesSpotlight { Spotlight.remove(accountID: accountID, fileIDs: files) }
     }
 
     // MARK: Storage
@@ -164,21 +202,30 @@ actor FileDirectory {
     }
 
     private func save(_ stored: Stored, accountID: String, previous: [KnownFile]) {
-        loaded[accountID] = stored
-        if let directory, let url = fileURL(accountID), let data = try? JSONEncoder().encode(stored) {
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            var excluded = directory
-            try? excluded.setResourceValues(values)
-            try? data.write(to: url, options: .atomic)
+        var stored = stored
+        let ids = Set(stored.files.map(\.id))
+        let removed = previous.map(\.id).filter { !ids.contains($0) }
+        // A file that went takes its boards along.
+        if var boards = stored.boards {
+            for id in removed { boards[id] = nil }
+            stored.boards = boards.isEmpty ? nil : boards
         }
+        loaded[accountID] = stored
+        write(stored, accountID: accountID)
         guard indexesSpotlight else { return }
         // All of them, not only what changed: iOS may have emptied the index since (search
         // switched off and on for the app), and a few hundred items are quickly indexed.
-        let ids = Set(stored.files.map(\.id))
-        Spotlight.index(stored.files, accountID: accountID,
-                        removing: previous.map(\.id).filter { !ids.contains($0) })
+        Spotlight.index(stored.files, accountID: accountID, removing: removed)
+    }
+
+    private func write(_ stored: Stored, accountID: String) {
+        guard let directory, let url = fileURL(accountID), let data = try? JSONEncoder().encode(stored) else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var excluded = directory
+        try? excluded.setResourceValues(values)
+        try? data.write(to: url, options: .atomic)
     }
 
     private func fileURL(_ accountID: String) -> URL? {
@@ -199,14 +246,72 @@ actor FileDirectory {
 }
 
 /// The app's files in iOS search: one item per known file (``FileDirectory``), in its
-/// account's domain. A tap opens the file with that account (``AppState/openKnownFile(accountID:fileID:)``).
+/// account's domain, and one per root board of the files opened in the app, in the
+/// file's (`<account>.<file>`). A tap opens the file, or the board, with that account
+/// (``AppState/openKnownFile(accountID:fileID:pageID:boardID:)``).
 enum Spotlight {
+    struct Item: Equatable {
+        let accountID: String
+        let fileID: String
+        var pageID: String? = nil
+        var boardID: String? = nil
+    }
+
     static func identifier(accountID: String, fileID: String) -> String { "\(accountID)/\(fileID)" }
 
-    static func parse(_ identifier: String) -> (accountID: String, fileID: String)? {
-        let parts = identifier.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
-        return (String(parts[0]), String(parts[1]))
+    static func identifier(accountID: String, fileID: String, board: KnownBoard) -> String {
+        "\(accountID)/\(fileID)/\(board.pageID)/\(board.id)"
+    }
+
+    static func boardDomain(accountID: String, fileID: String) -> String { "\(accountID).\(fileID)" }
+
+    static func parse(_ identifier: String) -> Item? {
+        let parts = identifier.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2 || parts.count == 4, !parts.contains(where: \.isEmpty) else { return nil }
+        return parts.count == 2
+            ? Item(accountID: parts[0], fileID: parts[1])
+            : Item(accountID: parts[0], fileID: parts[1], pageID: parts[2], boardID: parts[3])
+    }
+
+    static func item(for board: KnownBoard, of file: KnownFile, accountID: String, preview: URL?) -> CSSearchableItem {
+        let attributes = CSSearchableItemAttributeSet(contentType: .content)
+        attributes.title = board.name
+        attributes.displayName = board.name
+        attributes.contentDescription = [board.pageName, file.name].filter { !$0.isEmpty }.joined(separator: " · ")
+        attributes.keywords = [file.name, board.pageName, file.projectName, file.teamName, "Penpot"]
+            .compactMap { $0 }.filter { !$0.isEmpty }
+        attributes.thumbnailData = preview.flatMap(thumbnail)
+        let item = CSSearchableItem(uniqueIdentifier: identifier(accountID: accountID, fileID: file.id, board: board),
+                                    domainIdentifier: boardDomain(accountID: accountID, fileID: file.id),
+                                    attributeSet: attributes)
+        item.expirationDate = .distantFuture
+        return item
+    }
+
+    static func index(_ boards: [KnownBoard], of file: KnownFile, accountID: String, previews: [String: URL],
+                      removing removed: [KnownBoard]) {
+        guard CSSearchableIndex.isIndexingAvailable() else { return }
+        let index = CSSearchableIndex.default()
+        if !removed.isEmpty {
+            index.deleteSearchableItems(withIdentifiers: removed.map { identifier(accountID: accountID, fileID: file.id, board: $0) })
+        }
+        if !boards.isEmpty {
+            index.indexSearchableItems(boards.map { item(for: $0, of: file, accountID: accountID, preview: previews[$0.id]) })
+        }
+    }
+
+    /// A small JPEG of a cached preview: Spotlight shows its thumbnails at about 60 pt.
+    private static func thumbnail(_ url: URL) -> Data? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 240,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+              ] as CFDictionary) else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
     static func item(for file: KnownFile, accountID: String) -> CSSearchableItem {
@@ -227,15 +332,19 @@ enum Spotlight {
         let index = CSSearchableIndex.default()
         if !removed.isEmpty {
             index.deleteSearchableItems(withIdentifiers: removed.map { identifier(accountID: accountID, fileID: $0) })
+            index.deleteSearchableItems(withDomainIdentifiers: removed.map { boardDomain(accountID: accountID, fileID: $0) })
         }
         if !files.isEmpty {
             index.indexSearchableItems(files.map { item(for: $0, accountID: accountID) })
         }
     }
 
-    static func remove(accountID: String) {
+    /// Everything of an account: its files' domain and each file's boards' (a domain's
+    /// subdomains go with it too, but nothing depends on that).
+    static func remove(accountID: String, fileIDs: [String]) {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
-        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [accountID])
+        CSSearchableIndex.default().deleteSearchableItems(
+            withDomainIdentifiers: [accountID] + fileIDs.map { boardDomain(accountID: accountID, fileID: $0) })
     }
 }
 

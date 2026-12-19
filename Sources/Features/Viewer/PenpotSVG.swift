@@ -93,9 +93,13 @@ enum PenpotSVG {
         /// A share link's id, for a page it shares (``SharedFile``): Penpot ≥ 2.18 serves a
         /// file's images only to those who may read the file, a link's viewers by this id.
         var shareID: String?
+        /// The page's ruler guides (``LayoutGuides``).
+        let guides: [LayoutGuides.Guide]
 
         init(pageJSON: Data, server: URL) throws {
-            objects = try parseObjects(pageJSON).objects
+            let parsed = try parseObjects(pageJSON)
+            objects = parsed.objects
+            guides = LayoutGuides.guides(page: parsed.page)
             hasBackgroundBlur = objects.values.contains { Writer.visibleBackgroundBlur($0) != nil }
             let rootIDs = objects[PenpotSVG.rootID]?.array("shapes") as? [String] ?? []
             layers = Dictionary(rootIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })

@@ -269,7 +269,7 @@ struct PageCanvasView: View {
                 }
             }
             .sheet(isPresented: $showsThreadList) {
-                CommentThreadListSheet(threads: threads, profiles: profiles, boardID: "", pageID: page.id,
+                CommentThreadListSheet(threads: threads, fileID: fileID, profiles: profiles, boardID: "", pageID: page.id,
                                        onSelect: { thread in
                     if thread.pageId == page.id, let position = thread.position {
                         focus = CanvasFocus(position: position)
@@ -279,7 +279,8 @@ struct PageCanvasView: View {
             }
             .sheet(item: $newComment) { pending in
                 NewCommentSheet(fileID: fileID, pageID: page.id, frameID: pending.frameID,
-                                position: pending.position, teamID: teamID) {
+                                position: pending.position, teamID: teamID,
+                                onQueued: { newComment = nil }) {
                     newComment = nil
                     reloadComments()
                     withAnimation { showsMoveHint = true }

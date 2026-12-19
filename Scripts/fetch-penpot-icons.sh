@@ -77,6 +77,7 @@ ICONS=(
   "flex-horizontal:flex-horizontal"
   "flex-vertical:flex-vertical"
   "flex-grid:flex-grid"
+  "grid:grid"   # board layout grids and guides ("Show guides")
   "variant:variant"
   "component-copy:component-copy"
   "rectangle:rectangle"

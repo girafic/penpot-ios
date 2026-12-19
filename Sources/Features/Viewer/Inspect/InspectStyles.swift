@@ -24,7 +24,7 @@ enum InspectStyles {
     typealias Object = [String: Any]
 
     enum PanelKind: Hashable {
-        case token, variant, geometry, fill, stroke, text, shadow, blur, layout
+        case token, variant, geometry, fill, stroke, text, contrast, shadow, blur, layout
         case flexElement, gridElement, layoutElement, visibility, svg
     }
 
@@ -42,6 +42,8 @@ enum InspectStyles {
             case color(InspectBoard.Paint)
             /// A text block's text, in its own box.
             case text
+            /// A check passed or failed (``InspectContrast``'s WCAG levels).
+            case verdict(Bool)
         }
 
         /// Penpot's term: CSS-like and English, as in Penpot.
@@ -51,6 +53,8 @@ enum InspectStyles {
         var copy: String?
         var token: Token?
         var style: Style = .plain
+        /// A second line beneath the value, as a token's resolved value has.
+        var note: String?
     }
 
     struct Panel: Hashable {
@@ -170,7 +174,7 @@ private struct Writer {
         case "frame": return [.visibility, .geometry, .fill, .stroke, .shadow, .blur, .layout, .layoutElement]
         case "group": return [.visibility, .geometry, .svg, .layoutElement]
         case "rect", "circle", "path": return [.visibility, .geometry, .fill, .stroke, .shadow, .blur, .svg, .layoutElement]
-        case "text": return [.visibility, .geometry, .text, .shadow, .blur, .stroke, .layoutElement]
+        case "text": return [.visibility, .geometry, .text, .contrast, .shadow, .blur, .stroke, .layoutElement]
         default: return []
         }
     }
@@ -187,6 +191,7 @@ private struct Writer {
         case .fill: return fill(shape)
         case .stroke: return stroke(shape)
         case .text: return text(shape)
+        case .contrast: return contrast(shape)
         case .shadow: return shadow(shape)
         case .blur: return blur(shape)
         case .layout: return layout(shape)
@@ -573,6 +578,58 @@ private struct Writer {
             shorthand += "font:\(fontStyle) \(transform) \(weight) \(string("fontSize") ?? "14")/\(lineHeight) \"\(string("fontFamily") ?? "sourcesanspro")\";"
         }
         return Panel(kind: .text, shorthand: shorthand, groups: groups)
+    }
+
+    /// The app's own: each text block's color against what lies behind the text
+    /// (``InspectContrast``), with the WCAG 2 levels it reaches.
+    private func contrast(_ shape: Object) -> Panel? {
+        guard let id = shape["id"] as? String, shape["content"] != nil else { return nil }
+        let background = InspectContrast.background(behind: id, objects: objects)
+        let opacity = InspectBoard.number(shape["opacity"]) ?? 1
+        var groups: [[Row]] = []
+        var seen: Set<String> = []
+        for block in textBlocks(shape) {
+            let style = block.style
+            guard let fill = (style["fills"] as? [Any] ?? []).compactMap({ $0 as? Object }).first,
+                  let foreground = InspectContrast.foreground(fill, opacity: opacity) else { continue }
+            let size = InspectBoard.number(style["fontSize"]) ?? 14
+            let weight = Int(InspectBoard.number(style["fontWeight"]) ?? 400)
+            let large = InspectContrast.isLarge(fontSize: size, weight: weight)
+            let key = "\(foreground.colors.map(\.hex))|\(foreground.alpha)|\(large)"
+            guard seen.insert(key).inserted else { continue }
+            var rows: [Row] = []
+            if let row = colorRow("Font Color", Color(fill, prefix: "fill"), token: nil, size: nil) {
+                rows.append(row)
+            }
+            switch background {
+            case .image:
+                rows.append(Row(term: String(localized: "Background"), detail: String(localized: "Image"),
+                                note: String(localized: "An image lies behind the text: its contrast can't be measured.")))
+            case .colors(let colors):
+                if colors.count == 1, let color = colors.first {
+                    rows.append(Row(term: String(localized: "Background"), detail: color.hex, copy: color.hex,
+                                    style: .color(InspectBoard.Paint(kind: .color(color.hex), opacity: 1))))
+                } else {
+                    rows.append(Row(term: String(localized: "Background"),
+                                    detail: colors.map(\.hex).joined(separator: ", ")))
+                }
+                guard let ratio = InspectContrast.worstRatio(foreground: foreground.colors, alpha: foreground.alpha,
+                                                             background: colors) else { break }
+                let text = InspectContrast.format(ratio)
+                let needed = InspectContrast.required(large: large)
+                rows.append(Row(term: String(localized: "Contrast ratio"), detail: text, copy: text,
+                                note: large ? String(localized: "Large text") : nil))
+                for (level, least) in [("AA", needed.aa), ("AAA", needed.aaa)] {
+                    let passes = InspectContrast.cut(ratio) >= least
+                    rows.append(Row(term: "WCAG \(level)",
+                                    detail: passes ? String(localized: "Passes") : String(localized: "Fails"),
+                                    style: .verdict(passes),
+                                    note: String(localized: "At least \(InspectContrast.format(least))")))
+                }
+            }
+            groups.append(rows)
+        }
+        return groups.isEmpty ? nil : Panel(kind: .contrast, groups: groups)
     }
 
     private func tokenRow(_ term: String, _ value: String, _ copy: String, _ token: InspectStyles.Token?) -> Row {

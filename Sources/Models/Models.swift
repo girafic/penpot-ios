@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Geometry
 
-struct Point: Decodable, Equatable {
+struct Point: Codable, Equatable {
     let x: Double
     let y: Double
 }

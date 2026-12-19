@@ -323,6 +323,12 @@ struct VersionCompareView: View {
     @State private var isLoading = true
     /// Where the divider is, a fraction of the width.
     @State private var split: CGFloat = 0.5
+    @State private var mode: VersionCompareMode = .divider
+    /// How much of the board now shows over the version (``VersionCompareMode/overlay``).
+    @State private var overlayOpacity: Double = 0.5
+    /// The changed pixels marked (``VersionCompareMode/differences``), drawn once asked for.
+    @State private var differences: CGImage?
+    @State private var differencesFailed = false
 
     private let inset: CGFloat = 16
 
@@ -344,19 +350,52 @@ struct VersionCompareView: View {
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let caption {
-                Text(caption)
-                    .font(.workSans(.subheadline))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(12)
-                    .background(.bar)
+            VStack(spacing: 10) {
+                if comparesBoth && beforeDocument != nil && afterDocument != nil {
+                    PenpotSegmentedPicker(selection: $mode, segments: [
+                        (.divider, Text("Divider")),
+                        (.overlay, Text("Overlay")),
+                        (.differences, Text("Differences")),
+                    ])
+                    if mode == .overlay {
+                        HStack(spacing: 10) {
+                            Text("This version")
+                            Slider(value: $overlayOpacity, in: 0...1)
+                                .tint(Color.penpotAccent)
+                                .accessibilityLabel(Text("Opacity of the current version"))
+                            Text("Current version")
+                        }
+                        .font(.workSans(.caption))
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                if let caption {
+                    Text(mode == .differences && comparesBoth ? "Changed pixels are marked in pink" : caption)
+                        .font(.workSans(.subheadline))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
             }
+            .padding(12)
+            .background(.bar)
         }
         .task {
             if let before { beforeDocument = await versionRenders.vector(of: before, exporterFallback: false) }
             if let after { afterDocument = await currentRenders.vector(of: after) }
             isLoading = false
+        }
+        .task(id: mode) {
+            guard mode == .differences, differences == nil, let before, let after,
+                  let beforeDocument, let afterDocument else { return }
+            let image = await Task.detached(priority: .userInitiated) {
+                VersionDifferences.image(before: beforeDocument,
+                                         beforeSize: CGSize(width: before.selrect.width, height: before.selrect.height),
+                                         after: afterDocument,
+                                         afterSize: CGSize(width: after.selrect.width, height: after.selrect.height))
+            }.value
+            differences = image
+            differencesFailed = image == nil
         }
     }
 
@@ -377,29 +416,36 @@ struct VersionCompareView: View {
         let scale = units.width > 0 ? width / units.width : 1
         let height = units.height * scale
         let divider = comparesBoth ? split * width : (before != nil ? width : 0)
+        let slides = comparesBoth && mode == .divider
         return ScrollView {
             ZStack(alignment: .topLeading) {
-                if let before, let beforeDocument {
+                if comparesBoth && mode == .differences {
+                    if let differences {
+                        Image(decorative: differences, scale: 1)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: width, height: height)
+                    } else if differencesFailed {
+                        EmptyStateView(title: "Preview unavailable", icon: .image, description: nil)
+                            .frame(width: width, height: min(height, 240))
+                    } else {
+                        PencilLoaderView()
+                            .frame(width: 36)
+                            .frame(width: width, height: min(height, 240))
+                    }
+                } else if comparesBoth && mode == .overlay, let before, let beforeDocument,
+                          let after, let afterDocument {
                     BoardVectorView(document: beforeDocument)
                         .background(Color(.systemBackground))
                         .frame(width: before.selrect.width * scale, height: before.selrect.height * scale)
-                        .mask(alignment: .topLeading) {
-                            Rectangle().frame(width: min(divider, before.selrect.width * scale))
-                        }
-                }
-                if let after, let afterDocument {
-                    let afterWidth = after.selrect.width * scale
                     BoardVectorView(document: afterDocument)
                         .background(Color(.systemBackground))
-                        .frame(width: afterWidth, height: after.selrect.height * scale)
-                        .mask(alignment: .topLeading) {
-                            HStack(spacing: 0) {
-                                Color.clear.frame(width: min(divider, afterWidth))
-                                Rectangle()
-                            }
-                        }
+                        .frame(width: after.selrect.width * scale, height: after.selrect.height * scale)
+                        .opacity(overlayOpacity)
+                } else {
+                    sideBySide(divider: divider, scale: scale)
                 }
-                if comparesBoth {
+                if slides {
                     Rectangle()
                         .fill(Color.penpotAccent)
                         .frame(width: 2, height: height)
@@ -411,13 +457,13 @@ struct VersionCompareView: View {
             .overlay(Rectangle().stroke(Color(.separator), lineWidth: 1))
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { location in
-                guard comparesBoth else { return }
+                guard slides else { return }
                 withAnimation(.easeOut(duration: 0.2)) { split = min(1, max(0, location.x / width)) }
             }
             .padding(inset)
         }
         .overlay(alignment: .top) {
-            if comparesBoth {
+            if comparesBoth && mode != .differences {
                 HStack {
                     pill("This version")
                     Spacer()
@@ -429,7 +475,7 @@ struct VersionCompareView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if comparesBoth {
+            if slides {
                 handle
                     .position(x: inset + divider, y: size.height / 2)
                     .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("compare")).onChanged { value in
@@ -438,6 +484,31 @@ struct VersionCompareView: View {
             }
         }
         .coordinateSpace(name: "compare")
+    }
+
+    /// The version left of the divider, the board now right of it.
+    @ViewBuilder
+    private func sideBySide(divider: CGFloat, scale: CGFloat) -> some View {
+        if let before, let beforeDocument {
+            BoardVectorView(document: beforeDocument)
+                .background(Color(.systemBackground))
+                .frame(width: before.selrect.width * scale, height: before.selrect.height * scale)
+                .mask(alignment: .topLeading) {
+                    Rectangle().frame(width: min(divider, before.selrect.width * scale))
+                }
+        }
+        if let after, let afterDocument {
+            let afterWidth = after.selrect.width * scale
+            BoardVectorView(document: afterDocument)
+                .background(Color(.systemBackground))
+                .frame(width: afterWidth, height: after.selrect.height * scale)
+                .mask(alignment: .topLeading) {
+                    HStack(spacing: 0) {
+                        Color.clear.frame(width: min(divider, afterWidth))
+                        Rectangle()
+                    }
+                }
+        }
     }
 
     private var handle: some View {

@@ -16,9 +16,18 @@ final class NetworkStatus: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let online = OSAllocatedUnfairLock(initialState: true)
 
+    /// Posted when a way to the network appears where there was none (``CommentOutbox``
+    /// sends then).
+    static let becameOnline = Notification.Name("io.github.girafic.viewerforpenpot.becameOnline")
+
     private init() {
         monitor.pathUpdateHandler = { [online] path in
-            online.withLock { $0 = path.status == .satisfied }
+            let isOnline = path.status == .satisfied
+            let came = online.withLock { state -> Bool in
+                defer { state = isOnline }
+                return !state && isOnline
+            }
+            if came { NotificationCenter.default.post(name: Self.becameOnline, object: nil) }
         }
         monitor.start(queue: DispatchQueue(label: "io.github.girafic.viewerforpenpot.network"))
     }

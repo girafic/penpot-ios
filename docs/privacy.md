@@ -76,10 +76,15 @@ your team uploaded come from your Penpot server.
   name, and their rendered boards. They are kept for the account that saved them, in the
   app's own storage, which the system does not empty, and are left out of device backups.
 - **iOS search and Shortcuts (iPhone):** the names of your teams' recently changed files
-  and of the files you opened, with their project and team, so that iOS search
-  (Spotlight) finds them and Shortcuts can offer them. They stay on your device, in the
-  system's search index and the app's own storage. You can turn search off for the app
-  in its Siri and Search settings in iOS Settings.
+  and of the files you opened, with their project and team, and the names of the boards
+  in the files you opened, with a small preview, so that iOS search (Spotlight) finds them
+  and Shortcuts can offer the files. They stay on your device, in the system's search
+  index and the app's own storage. You can turn search off for the app in its Siri and
+  Search settings in iOS Settings.
+- **Comments written without a connection:** a comment or reply you write while the
+  app can't reach your server waits on your device, in the app's own storage and out of
+  device backups, until it is sent, which happens as soon as the server can be reached.
+  You can delete it before then.
 - **Handoff (iPhone):** while a file, a page, a board or a prototype is on screen, its
   Penpot link is offered to your other Apple devices signed in to the same Apple Account,
   so your Mac can open it in its browser. Apple's Handoff carries it; you can turn Handoff
@@ -101,7 +106,8 @@ which fill in the login form next time:
 - your recent searches;
 - all caches;
 - the files it made available offline;
-- its files in iOS search and Shortcuts;
+- its files and boards in iOS search and Shortcuts;
+- its comments still waiting to be sent;
 - the cookies and website data of the screens that show Penpot's web app.
 
 Your other accounts stay signed in. If the server ends your session, you are logged out too. The caches then stay, so they

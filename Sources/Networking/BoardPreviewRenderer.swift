@@ -272,6 +272,24 @@ actor BoardPreviewRenderer {
         return OfflineStore.shared.render(for: key, anyRevision: !NetworkStatus.shared.isOnline)
     }
 
+    /// The newest cached preview of each of a file's boards, of any revision, by board id:
+    /// iOS search's thumbnails (``FileDirectory``).
+    func cachedPreviews(fileID: String) -> [String: URL] {
+        guard let directory,
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [:] }
+        let prefix = "\(fileID)_", suffix = ".\(Kind.preview.fileExtension)"
+        var newest: [String: (revision: Int, url: URL)] = [:]
+        for name in names where name.hasPrefix(prefix) && name.hasSuffix(suffix) {
+            // `<file>_<board>_<revision>_v<render version>.png`
+            let parts = name.dropFirst(prefix.count).dropLast(suffix.count).split(separator: "_")
+            guard parts.count == 3, let revision = Int(parts[1]) else { continue }
+            let board = String(parts[0])
+            if let kept = newest[board], kept.revision >= revision { continue }
+            newest[board] = (revision, directory.appendingPathComponent(name))
+        }
+        return newest.mapValues(\.url)
+    }
+
     /// The cached bytes for `key`, from memory or disk; never renders.
     func cachedData(for key: Key) -> Data? {
         if key.kind == .vector, let data = documents.object(forKey: key.fileName as NSString) {

@@ -9,6 +9,8 @@ struct CommentThreadListSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let threads: [CommentThread]
+    /// The file's comments waiting in ``CommentOutbox``, listed first.
+    var fileID: String? = nil
     /// Comment-author profiles of the file, for rows whose thread lacks joined owner fields.
     let profiles: [String: Profile]
     let boardID: String
@@ -32,6 +34,9 @@ struct CommentThreadListSheet: View {
 
     private var currentBoard: [CommentThread] { filtered.filter(isCurrent) }
     private var otherBoards: [CommentThread] { filtered.filter { !isCurrent($0) } }
+    private var pending: [PendingComment] {
+        fileID.map { CommentOutbox.shared.items(accountID: appState.accountID, fileID: $0) } ?? []
+    }
 
     var body: some View {
         NavigationStack {
@@ -52,7 +57,7 @@ struct CommentThreadListSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if filtered.isEmpty {
+        if filtered.isEmpty && pending.isEmpty {
             EmptyStateView(title: "No comments match the filters", icon: .comments) {
                 if settings.commentFilters.isNarrowing || !settings.showResolvedComments {
                     Button("Reset filters") {
@@ -65,6 +70,19 @@ struct CommentThreadListSheet: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 16) {
+                    if !pending.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            sectionTitle("Not sent yet")
+                            PenpotCard {
+                                ForEach(Array(pending.enumerated()), id: \.element.id) { index, item in
+                                    if index > 0 { PenpotCardDivider() }
+                                    PendingCommentRow(item: item)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 8)
+                                }
+                            }
+                        }
+                    }
                     if !currentBoard.isEmpty {
                         section(pageID == nil ? "This board" : "This page", threads: currentBoard)
                     }
@@ -80,14 +98,18 @@ struct CommentThreadListSheet: View {
 
     private func section(_ title: LocalizedStringKey, threads: [CommentThread]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.workSans(.caption, weight: .semibold))
-                .textCase(.uppercase)
-                .kerning(0.5)
-                .foregroundStyle(Color.penpotIconGray)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            sectionTitle(title)
             PenpotCard { rows(threads) }
         }
+    }
+
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.workSans(.caption, weight: .semibold))
+            .textCase(.uppercase)
+            .kerning(0.5)
+            .foregroundStyle(Color.penpotIconGray)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

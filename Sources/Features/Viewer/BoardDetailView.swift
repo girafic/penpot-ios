@@ -48,6 +48,11 @@ struct BoardDetailView: View {
     @State private var showMeasureHint = false
     /// How often the measuring hint showed; it stops after three, or once someone measured.
     @AppStorage("inspect.measureHints") private var measureHints = 0
+    /// Penpot's "Show guides": the boards' layout grids and the page's guides.
+    @AppStorage("board.showsGuides") private var showsGuides = false
+    /// The grids and guides of ``inspectBoard``, worked out once per load.
+    @State private var layoutGrids: [LayoutGuides.Drawing] = []
+    @State private var layoutGuideLines: [(LayoutGuides.Guide, CGPoint, CGPoint)] = []
 
     /// A finger on the board in the Inspect mode, from touch-down to lift.
     private struct InspectTouch {
@@ -62,6 +67,8 @@ struct BoardDetailView: View {
     @State private var threads: [CommentThread] = []
     @State private var profiles: [String: Profile] = [:]
     @State private var selectedThread: CommentThread? = nil
+    /// A comment written without a connection, its pin tapped (``CommentOutbox``).
+    @State private var pendingSelection: PendingComment?
     @State private var newCommentPosition: Point? = nil
     @State private var addMode = false
     @State private var showCanvas = false
@@ -224,6 +231,9 @@ struct BoardDetailView: View {
                             AppIcon.code.label("Inspect")
                         }
                     }
+                    Button { showsGuides.toggle() } label: {
+                        AppIcon.layoutGuides.label(showsGuides ? "Hide guides" : "Show guides")
+                    }
                     Button { showThreadList = true } label: {
                         AppIcon.comments.label("Comments in this file")
                     }
@@ -279,7 +289,7 @@ struct BoardDetailView: View {
             inspectSelection = inspectShapeID
         }
         .task(id: "\(current.id)|\(currentRevision ?? 0)") { await loadVector() }
-        .task(id: "\(current.id)|\(currentRevision ?? 0)|\(inspecting)") { await loadInspectBoard() }
+        .task(id: "\(current.id)|\(currentRevision ?? 0)|\(inspecting || showsGuides)") { await loadInspectBoard() }
         // Penpot sends no comment events, so threads are fetched again while the board is open.
         .task { await pollComments() }
         .refreshable { await load() }
@@ -290,7 +300,7 @@ struct BoardDetailView: View {
             }
         }
         .sheet(isPresented: $showThreadList) {
-            CommentThreadListSheet(threads: threads, profiles: profiles, boardID: current.id,
+            CommentThreadListSheet(threads: threads, fileID: fileID, profiles: profiles, boardID: current.id,
                                    belongsToBoard: isOnBoard) { thread in
                 focusThread(thread)
             }
@@ -302,7 +312,8 @@ struct BoardDetailView: View {
                                 pageID: current.pageID,
                                 frameID: current.id,
                                 position: position,
-                                teamID: teamID) {
+                                teamID: teamID,
+                                onQueued: { newCommentPosition = nil }) {
                     newCommentPosition = nil
                     reload()
                     withAnimation { showMoveHint = true }
@@ -318,6 +329,21 @@ struct BoardDetailView: View {
         } message: {
             Text(moveError ?? "")
         }
+        .alert(pendingSelection?.failure == nil ? "Not sent yet" : "Couldn't be sent",
+               isPresented: Binding(get: { pendingSelection != nil }, set: { if !$0 { pendingSelection = nil } }),
+               presenting: pendingSelection) { item in
+            Button("Send now") {
+                guard let client = appState.client else { return }
+                Task { await CommentOutbox.shared.send(client: client, accountID: item.accountID, only: item.id) }
+            }
+            Button("Delete", role: .destructive) { CommentOutbox.shared.remove(item.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(verbatim: [String(CommentMention.attributedString(from: item.content).characters), item.failure]
+                .compactMap { $0 }.joined(separator: "\n\n"))
+        }
+        // Waiting comments went out: they are threads now.
+        .onChange(of: CommentOutbox.shared.sentRevision) { reload() }
     }
 
     /// The board, zoomable, with its pins, or the inspect selection over it.
@@ -330,6 +356,10 @@ struct BoardDetailView: View {
                     .scaleEffect(scale)
                     .offset(offset)
                     .gesture(zoomAndPan, including: addMode || inspecting ? .subviews : .all)
+                if showsGuides {
+                    LayoutGuidesOverlay(drawings: layoutGrids, guides: layoutGuideLines,
+                                        transform: canvasTransform(fitted: fitted, in: geo.size))
+                }
                 if inspecting, let inspectBoard {
                     InspectOverlay(board: inspectBoard, selectedID: inspectSelection,
                                    targetID: measureTargetID,
@@ -453,6 +483,19 @@ struct BoardDetailView: View {
         return CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: tx, ty: ty)
     }
 
+    /// New threads waiting in ``CommentOutbox`` placed on this board (a nested frame's
+    /// too: their position is inside it).
+    private var pendingThreads: [PendingComment] {
+        let rect = current.selrect
+        return CommentOutbox.shared.threads(accountID: appState.accountID, fileID: fileID, pageID: current.pageID)
+            .filter { item in
+                guard case .thread(_, let frameID, let position) = item.target else { return false }
+                return frameID == current.id
+                    || (position.x >= rect.x && position.x <= rect.x + rect.width
+                        && position.y >= rect.y && position.y <= rect.y + rect.height)
+            }
+    }
+
     private var moveErrorAlert: Binding<Bool> {
         Binding(get: { moveError != nil }, set: { if !$0 { moveError = nil } })
     }
@@ -469,6 +512,16 @@ struct BoardDetailView: View {
                 BoardVectorView(document: vectorDocument)
                     .frame(width: fitted.width, height: fitted.height)
                     .transition(.opacity)
+            }
+
+            // Comments written without a connection, waiting to be sent.
+            ForEach(inspecting ? [] : pendingThreads) { item in
+                if case .thread(_, _, let position) = item.target {
+                    let norm = PinMath.normalized(position: position, in: current.selrect)
+                    PendingPinView(item: item)
+                        .position(x: norm.x * fitted.width, y: norm.y * fitted.height)
+                        .onTapGesture { pendingSelection = item }
+                }
             }
 
             // Penpot's inspect shows no comments.
@@ -717,16 +770,18 @@ struct BoardDetailView: View {
         withAnimation(.easeOut(duration: 0.2)) { vectorDocument = document }
     }
 
-    /// The page data of the board on screen, for the Inspect mode: the same the board is
-    /// drawn from.
+    /// The page data of the board on screen, for the Inspect mode and the guides: the same
+    /// the board is drawn from.
     private func loadInspectBoard() async {
-        guard inspecting, let client = appState.client else { return }
+        guard inspecting || showsGuides, let client = appState.client else { return }
         let renders = BoardRenders(client: client, fileID: fileID, revision: currentRevision,
                                    profileID: appState.profile?.id ?? UUID().uuidString.lowercased(),
                                    teamID: teamID)
         guard let page = await LocalBoardRenderer.shared.page(of: current, using: renders),
               !Task.isCancelled, let model = InspectBoard(page: page, boardID: current.id) else { return }
         inspectBoard = model
+        layoutGrids = LayoutGuides.grids(boardID: model.boardID, objects: model.objects)
+        layoutGuideLines = LayoutGuides.guideLines(page.guides, boardID: model.boardID, objects: model.objects)
         // A shape gone in the new data leaves the board selected.
         if model.shape(inspectSelection) == nil || inspectSelection.isEmpty { inspectSelection = current.id }
     }

@@ -11,12 +11,16 @@ struct NewCommentSheet: View {
     let position: Point
     /// Enables the @mention autocomplete; nil degrades to a plain text field.
     var teamID: String? = nil
+    /// The comment waits for a connection (``CommentOutbox``); `onCreated` when nil.
+    var onQueued: (() -> Void)? = nil
     var onCreated: () -> Void = {}
 
     @State private var content: String = ""
     @State private var mentions: [CommentMention.Pick] = []
     @State private var isSending = false
     @State private var errorMessage: String?
+    /// No connection: the comment waits in ``CommentOutbox``, which the alert says.
+    @State private var isQueued = false
 
     private var trimmed: String {
         content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -73,10 +77,27 @@ struct NewCommentSheet: View {
             }
         }
         .interactiveDismissDisabled(isSending)
+        .alert("No connection", isPresented: $isQueued) {
+            Button("OK") {
+                (onQueued ?? onCreated)()
+                dismiss()
+            }
+        } message: {
+            Text("Your comment will be posted as soon as you're online.")
+        }
+    }
+
+    private func queue() {
+        guard let accountID = appState.accountID else { return }
+        CommentOutbox.shared.add(accountID: accountID, fileID: fileID,
+                                 target: .thread(pageID: pageID, frameID: frameID, position: position),
+                                 content: serialized)
+        isQueued = true
     }
 
     private func post() async {
         guard let client = appState.client, !trimmed.isEmpty else { return }
+        guard NetworkStatus.shared.isOnline else { return queue() }
         isSending = true
         errorMessage = nil
         do {
@@ -87,6 +108,8 @@ struct NewCommentSheet: View {
                                                  content: serialized)
             onCreated()
             dismiss()
+        } catch where NetworkStatus.isConnectivityError(error) {
+            queue()
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }

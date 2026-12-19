@@ -191,7 +191,7 @@ struct PrototypePlayerView: View {
             }
         }
         .sheet(isPresented: $showsThreadList) {
-            CommentThreadListSheet(threads: threads, profiles: profiles, boardID: "",
+            CommentThreadListSheet(threads: threads, fileID: fileID, profiles: profiles, boardID: "",
                                    pageID: selectedPageID, onSelect: { thread in
                 showThread(thread)
             })

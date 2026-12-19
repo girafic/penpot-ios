@@ -1,3 +1,4 @@
+import Combine
 import CoreSpotlight
 import SwiftUI
 
@@ -88,6 +89,7 @@ struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppSettings.self) private var settings
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     /// A link to a server without an account, whose server the login form takes.
     @State private var addingAccountFor: PenpotLink?
 
@@ -103,15 +105,19 @@ struct RootView: View {
                 guard let link = PenpotLink(appURL: url) ?? PenpotLink(url: url) else { return }
                 Task { await appState.open(link) }
             }
-            // A file picked in iOS search (``Spotlight``), with the account it was found with.
             .onContinueUserActivity(Handoff.activityType) { activity in
                 guard let url = activity.webpageURL, let link = PenpotLink(url: url) else { return }
                 Task { await appState.open(link) }
             }
+            // A file or board picked in iOS search (``Spotlight``), with the account it was
+            // found with.
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
                       let item = Spotlight.parse(identifier) else { return }
-                Task { await appState.openKnownFile(accountID: item.accountID, fileID: item.fileID) }
+                Task {
+                    await appState.openKnownFile(accountID: item.accountID, fileID: item.fileID,
+                                                 pageID: item.pageID, boardID: item.boardID)
+                }
             }
             .alert(Text("No account on \(appState.unopenableLink?.serverLabel ?? "")"),
                    isPresented: unopenableAlert, presenting: appState.unopenableLink) { link in
@@ -133,6 +139,25 @@ struct RootView: View {
             }
             // The new account is in: its screens take over, and the link with them.
             .onChange(of: appState.accountID) { addingAccountFor = nil }
+            // Comments written without a connection (``CommentOutbox``).
+            .task(id: appState.accountID) {
+                while !Task.isCancelled {
+                    await sendWaitingComments()
+                    try? await Task.sleep(for: .seconds(30))
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await sendWaitingComments() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NetworkStatus.becameOnline)) { _ in
+                Task { await sendWaitingComments() }
+            }
+    }
+
+    private func sendWaitingComments() async {
+        guard let client = appState.client, let accountID = appState.accountID,
+              CommentOutbox.shared.hasWaiting(accountID: accountID), NetworkStatus.shared.isOnline else { return }
+        await CommentOutbox.shared.send(client: client, accountID: accountID)
     }
 
     private var sharedLinkBinding: Binding<PenpotLink?> {

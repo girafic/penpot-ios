@@ -520,9 +520,16 @@ struct FileViewerView: View {
             // iOS search and Shortcuts know it from now on (``FileDirectory``).
             if let accountID = appState.accountID {
                 let name = fileName, teamID = teamID, projectID = file.projectId ?? loadedProjectID
+                let fileID = file.id
+                let boards = pages.flatMap { page in
+                    page.boards.map { KnownBoard(id: $0.id, name: $0.name, pageID: page.id, pageName: page.name) }
+                }
                 Task {
-                    await FileDirectory.shared.noteOpened(client: client, accountID: accountID, fileID: file.id,
+                    await FileDirectory.shared.noteOpened(client: client, accountID: accountID, fileID: fileID,
                                                           name: name, teamID: teamID, projectID: projectID)
+                    let previews = await BoardPreviewRenderer.shared.cachedPreviews(fileID: fileID)
+                    await FileDirectory.shared.noteBoards(accountID: accountID, fileID: fileID, boards: boards,
+                                                          previews: previews)
                 }
             }
             // A copy kept offline catches up (a 304 when unchanged).

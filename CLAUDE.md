@@ -131,7 +131,11 @@ asset-catalog JSON are deliberately excluded as noise.
   are kept in Application Support (`FileDirectory/<account id>.json`, out of backups)
   and in Spotlight, an item per file (`<account id>/<file id>`, the account as its
   domain); a tap opens it with that account (`AppState.openKnownFile`,
-  `open(_:accountID:)`). App Intents: `OpenFileIntent` (opens the app), `ExportBoardIntent`
+  `open(_:accountID:)`). The root boards of a file opened in the app (at most 500) are
+  items too (`<account>/<file>/<page>/<board>`, in the domain `<account>.<file>`), with
+  the newest preview the app drew of each as a 240 px thumbnail
+  (`BoardPreviewRenderer.cachedPreviews`), indexed anew at every open; a tap opens the
+  board (`page-id`/`board-id` in the link). A file that goes takes its boards along. App Intents: `OpenFileIntent` (opens the app), `ExportBoardIntent`
   (Penpot's exporter, hands the file to the shortcut; its boards depend on the file,
   `@IntentParameterDependency`), with `FileEntity`/`BoardEntity`. Shortcuts run without
   the app's screens: another account's requests carry its token by hand
@@ -543,6 +547,31 @@ with equal evidence:
   `border` plus `border-image`, or SVG where `border-image` can't draw it (round corners,
   not solid). Penpot's own `gradient-border-image-unfit?` calls the shape as a function,
   which a shape *record* isn't: on develop, Inspect throws for such a stroke.
+- **The Styles tab's contrast check is the app's own** (`InspectContrast`; Penpot has
+  none): under a text's panel, each text block's color against what lies behind the
+  text's centre, WCAG 2's ratio cut (not rounded) to two places, and AA / AAA with their
+  least ratios (large text: 24 px, or 18.66 px and bold). What lies behind is read from
+  the page data, not a render: the shapes painted before the text whose outline holds
+  its centre, their fills from the first opaque one up, over white; an image there can't
+  be measured; gradients count with each stop, the worst ratio shown.
+- **"Show guides"** in the board detail's ⋮ menu (Penpot's `:display-guides`, which
+  shows both): the layout grids of the board and the boards inside it
+  (`LayoutGuides`, a port of `common/geom/grid.cljc` and `viewport/frame_grid.cljs`:
+  columns and rows filled where they have a gutter, else lines; square grids as lines
+  every `size`; cut by the boards around that clip) and the page's ruler guides (the
+  page's `guides`, older files' `options.guides`; a board's own within it, the page's
+  across the board; `#FF3277` at 70 % or the guide's `color`), one screen pixel wide at
+  any zoom. Loads the page data like Inspect.
+- **Comments written without a connection wait** (`CommentOutbox`, the app's own;
+  Penpot's web app loses them): a new thread or a reply that fails for want of a
+  connection (or is written offline) is kept in Application Support
+  (`CommentOutbox.json`, out of backups) and sent, the oldest first, at launch, when the
+  network comes back (`NetworkStatus.becameOnline`), when the app comes to the front and
+  every 30 s while some wait (`RootView`); a refusal keeps it with its reason. New
+  threads show as gray dashed pins on the board detail (tap: send now or delete), replies
+  under their thread, all of a file in "Comments in this file". The user's own Log Out
+  and removing an account delete the account's. Debug builds try it with
+  `-SimulateOffline YES`.
 - **Token themes can be switched in the token view, for looking only** (`TokenThemeChoices`,
   per file while the app runs; Penpot's theme switch writes the file, the app doesn't): a
   picker per theme group, one theme each (`TokenLibrary.themeGroups`, `activating`, which
@@ -596,7 +625,10 @@ with equal evidence:
   since (`VersionComparison`: the page now from `get-page`, each board's subtree
   fingerprint as `LiveFile` takes it), the boards added since below them. A board opens
   `VersionCompareView`: the version left of a divider, the board now right of it, both at
-  one scale from their top-left corner. Penpot's banner, "Previewing version: …" with
+  one scale from their top-left corner; or the board now over the version at the
+  slider's opacity ("Overlay"); or "Differences" (`VersionDifferences`, the app's own):
+  both drawn into bitmaps, every pixel where a channel differs by more than 40 marked in
+  `$pink-400`, the rest the board now faded to a light gray. Penpot's banner, "Previewing version: …" with
   Exit and Restore, sits at the bottom. **A version is as big as the file** (Carbon:
   217 MB): parsed whole it took ten times that (a slimmed 39 MB Carbon peaked at 405 MB on
   iOS, 292 MB of Android heap). So it is downloaded to a file (`transportDownload`, in
@@ -845,7 +877,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 338 tests across 31 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 348 tests across 32 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
@@ -854,7 +886,8 @@ Penpot's link formats, a share link's bundle, the exporter's job bodies and join
 PDFs, the file's search index, files kept offline, a version against the file now,
 Inspect's distances between two shapes, its exports, its Styles tab (shorthands against
 Penpot's own) and its HTML (against Penpot's own output) and SVG, tokens under another
-theme, Handoff's links, the files for iOS search, and a WebKit SVG→PDF
-probe). No UI
+theme, Handoff's links, the files and boards for iOS search, the contrast check, layout
+grids and guides, a version's differences, comments waiting for a connection, and a
+WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

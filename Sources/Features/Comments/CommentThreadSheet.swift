@@ -76,6 +76,8 @@ struct CommentThreadSheet: View {
                 }
             }
             .task { await load() }
+            // Waiting replies went out: they are the thread's comments now.
+            .onChange(of: CommentOutbox.shared.sentRevision) { Task { await load() } }
             .sheet(item: $editingComment) { comment in
                 EditCommentSheet(initialContent: comment.content ?? "", teamID: teamID) { newContent in
                     await edit(comment, content: newContent)
@@ -122,6 +124,10 @@ struct CommentThreadSheet: View {
                                    onEdit: { editingComment = comment },
                                    onDelete: { deletingComment = comment })
                     }
+                    // Replies written without a connection, waiting.
+                    ForEach(CommentOutbox.shared.replies(accountID: appState.accountID, threadID: thread.id)) { item in
+                        PendingCommentRow(item: item)
+                    }
                 }
                 .padding()
             }
@@ -167,6 +173,15 @@ struct CommentThreadSheet: View {
         .padding()
     }
 
+    /// No connection: the reply waits in ``CommentOutbox`` and shows under the thread.
+    private func queueReply() {
+        guard let accountID = appState.accountID else { return }
+        CommentOutbox.shared.add(accountID: accountID, fileID: fileID, target: .reply(threadID: thread.id),
+                                 content: serializedReply)
+        reply = ""
+        replyMentions = []
+    }
+
     private func load() async {
         guard let client = appState.client else { return }
         isLoading = true
@@ -186,6 +201,7 @@ struct CommentThreadSheet: View {
     private func send() async {
         guard let client = appState.client else { return }
         guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard NetworkStatus.shared.isOnline else { return queueReply() }
         isSending = true
         errorMessage = nil
         do {
@@ -194,6 +210,8 @@ struct CommentThreadSheet: View {
             replyMentions = []
             await load()
             onChange()
+        } catch where NetworkStatus.isConnectivityError(error) {
+            queueReply()
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }

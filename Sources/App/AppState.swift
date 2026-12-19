@@ -170,13 +170,14 @@ final class AppState {
         }
     }
 
-    /// A file of ``FileDirectory``, which iOS search and Shortcuts offer: opened with the
-    /// account it was found with.
-    func openKnownFile(accountID: String, fileID: String) async {
+    /// A file of ``FileDirectory``, which iOS search and Shortcuts offer, or one of its
+    /// boards: opened with the account it was found with.
+    func openKnownFile(accountID: String, fileID: String, pageID: String? = nil, boardID: String? = nil) async {
         guard let account = SessionStore.accounts.first(where: { $0.id == accountID }) else { return }
         let known = await FileDirectory.shared.file(accountID: accountID, fileID: fileID)
         var query = "file-id=\(fileID)"
         if let teamID = known?.teamID { query = "team-id=\(teamID)&" + query }
+        if let pageID, let boardID { query += "&page-id=\(pageID)&board-id=\(boardID)" }
         guard let url = URL(string: "\(account.server.absoluteString)/#/workspace?\(query)"),
               let link = PenpotLink(url: url) else { return }
         await open(link, accountID: accountID)
@@ -241,6 +242,7 @@ final class AppState {
         }
         SessionStore.remove(id)
         Task { await FileDirectory.shared.forget(accountID: id) }
+        CommentOutbox.shared.forget(accountID: id)
         Self.deleteLocalData()
         accounts = SessionStore.accounts
     }
@@ -326,6 +328,7 @@ final class AppState {
                 SessionStore.remove(leaving.id)
                 OfflineFiles.shared.forget(accountID: leaving.id)
                 Task { await FileDirectory.shared.forget(accountID: leaving.id) }
+                CommentOutbox.shared.forget(accountID: leaving.id)
             }
             Self.deleteLocalData()
         } else {

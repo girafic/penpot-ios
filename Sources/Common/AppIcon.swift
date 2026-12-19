@@ -23,6 +23,8 @@ enum AppIcon {
          shown, hide,
          // Remove a row (Inspect's exports), beside `add`.
          remove,
+         // A board's layout grids and the page's guides ("Show guides").
+         layoutGuides,
          // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
          flexHorizontal, flexVertical, flexGrid, variant, componentCopy, rectangle,
          ellipse, path, mask, group, booleanDifference, booleanExclude,
@@ -77,6 +79,7 @@ enum AppIcon {
         case .shown:        "ic-shown"
         case .hide:         "ic-hide"
         case .remove:       "ic-remove"
+        case .layoutGuides: "ic-grid"
         // penpot-icons-extra
         case .notifications: "ic-bell"
         case .key:          "ic-key"

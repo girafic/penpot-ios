@@ -176,14 +176,17 @@ struct InspectBoard {
 
     /// The shape's four corners on the canvas (`points`, rotation included), else its rect.
     func outline(_ id: String) -> [CGPoint] {
-        guard let shape = objects[id] else { return [] }
+        objects[id].map(Self.outline) ?? []
+    }
+
+    static func outline(_ shape: Object) -> [CGPoint] {
         let points = (shape["points"] as? [Any])?.compactMap { item -> CGPoint? in
-            guard let point = item as? Object, let x = Self.number(point["x"]),
-                  let y = Self.number(point["y"]) else { return nil }
+            guard let point = item as? Object, let x = number(point["x"]),
+                  let y = number(point["y"]) else { return nil }
             return CGPoint(x: x, y: y)
         } ?? []
         if points.count == 4 { return points }
-        let rect = Self.selrect(shape)
+        let rect = selrect(shape)
         return [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
                 CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)]
     }
@@ -205,12 +208,17 @@ struct InspectBoard {
     }
 
     private func contains(_ id: String, _ point: CGPoint) -> Bool {
-        let corners = outline(id)
+        objects[id].map { Self.contains($0, point) } ?? false
+    }
+
+    /// Whether the shape's outline (an ellipse's own curve) holds `point`.
+    static func contains(_ shape: Object, _ point: CGPoint) -> Bool {
+        let corners = outline(shape)
         guard corners.count >= 3 else { return false }
-        if type(id) == "circle", let shape = objects[id] {
+        if shape["type"] as? String == "circle" {
             // An ellipse: test in its own, unrotated coordinates.
-            let rect = Self.selrect(shape)
-            let local = Self.unrotate(point, shape: shape, around: CGPoint(x: rect.midX, y: rect.midY))
+            let rect = selrect(shape)
+            let local = unrotate(point, shape: shape, around: CGPoint(x: rect.midX, y: rect.midY))
             guard rect.width > 0, rect.height > 0 else { return false }
             let dx = (local.x - rect.midX) / (rect.width / 2)
             let dy = (local.y - rect.midY) / (rect.height / 2)

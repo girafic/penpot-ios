@@ -136,7 +136,8 @@ final class InspectStylesTests: XCTestCase {
             ]]]],
         ]
         let result = panels("t", objects([text]), context: context)
-        XCTAssertEqual(result.map(\.kind), [.geometry, .text])
+        // The app's own contrast check follows Penpot's text panel.
+        XCTAssertEqual(result.map(\.kind), [.geometry, .text, .contrast])
         let panel = result[1]
         XCTAssertEqual(panel.groups.count, 2)
         let first = panel.groups[0]
