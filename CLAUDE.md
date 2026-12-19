@@ -270,7 +270,10 @@ with equal evidence:
   comments list (`CommentListSidebar`, Penpot's "Show comments list", a checkable entry in
   ⋮ replacing "Comments in this file" there, `board.showsCommentsList`). Sidebars are
   Penpot's 318 px (at most 45 % of the width), the board keeps at least 360 pt, so both
-  sidebars need ~1000 pt and the board column steps aside where it doesn't fit. Below
+  sidebars need ~1000 pt and the board column steps aside where it doesn't fit. The
+  zoomed board pans to its edges and no further (`PinMath.clampedOffset`; unzoomed it
+  stays put) and is clipped to its column, `contentShape` included: `clipShape` alone
+  leaves the hidden part taking the sidebar's taps. Below
   600 pt the panel sits under the board. The page canvas has the comments list on the
   right too and, where the canvas keeps 640 pt beside it (a tablet, not a phone in
   landscape), Penpot's workspace sidebar on the left (`PageSidebar`: the pages, then the
@@ -905,7 +908,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 353 tests across 32 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 355 tests across 32 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

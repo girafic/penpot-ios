@@ -108,7 +108,8 @@ struct BoardDetailView: View {
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
     @State private var offset: CGSize = .zero
-    @State private var lastOffset: CGSize = .zero
+    /// The drag under way: where it started, and the board's offset then.
+    @State private var pan: (start: CGPoint, offset: CGSize)?
 
     /// The board on screen, with its latest name and geometry when it changed live.
     private var current: Board {
@@ -426,7 +427,14 @@ struct BoardDetailView: View {
                 }
             }
             .onAppear { viewportSize = geo.size }
-            .onChange(of: geo.size) { _, newSize in viewportSize = newSize }
+            .onChange(of: geo.size) { _, newSize in
+                viewportSize = newSize
+                offset = clamped(offset)
+            }
+            // A zoomed board ends where its column does: neither drawn over a sidebar nor
+            // taking its taps. Under the bars it goes on.
+            .clipShape(ColumnShape(insets: geo.safeAreaInsets))
+            .contentShape(Rectangle())
         }
         // The board pans and zooms by gesture, so the page has no scroll view; the inspect
         // panel's comes after this one.
@@ -511,7 +519,7 @@ struct BoardDetailView: View {
     private func show(_ item: Board) {
         guard item.id != current.id else { return }
         vectorDocument = nil
-        scale = 1; lastScale = 1; offset = .zero; lastOffset = .zero
+        scale = 1; lastScale = 1; offset = .zero; pan = nil
         addMode = false
         shownBoardID = item.id
         inspectSelection = item.id
@@ -769,20 +777,31 @@ struct BoardDetailView: View {
 
     private var zoomAndPan: some Gesture {
         let magnify = MagnifyGesture()
-            .onChanged { value in scale = min(max(lastScale * value.magnification, 1), 6) }
+            .onChanged { value in
+                scale = min(max(lastScale * value.magnification, 1), 6)
+                offset = clamped(offset)
+            }
             .onEnded { _ in lastScale = scale }
         let drag = DragGesture()
             .onChanged { value in
-                offset = CGSize(width: lastOffset.width + value.translation.width,
-                                height: lastOffset.height + value.translation.height)
+                if pan?.start != value.startLocation { pan = (value.startLocation, offset) }
+                let from = pan?.offset ?? offset
+                offset = clamped(CGSize(width: from.width + value.translation.width,
+                                        height: from.height + value.translation.height))
             }
-            .onEnded { _ in lastOffset = offset }
+            .onEnded { _ in pan = nil }
         return magnify.simultaneously(with: drag)
     }
 
-    /// Zooms/pans the board so `thread`'s pin lands at screen center, then opens the
-    /// thread — closing the sheet leaves the board centered on the pin. Threads on other
-    /// boards (from the file-wide list) just open.
+    /// The offset as far as the board on screen may move at its zoom.
+    private func clamped(_ offset: CGSize) -> CGSize {
+        PinMath.clampedOffset(offset, fitted: PinMath.fittedSize(selrect: current.selrect, in: viewportSize),
+                              scale: scale, in: viewportSize)
+    }
+
+    /// Zooms/pans the board so `thread`'s pin lands at screen center, or as near to it as
+    /// the board's edge allows, then opens the thread — closing the sheet leaves the board
+    /// there. Threads on other boards (from the file-wide list) just open.
     private func focusThread(_ thread: CommentThread) {
         defer { selectedThread = thread }
         guard isOnBoard(thread), let position = thread.position,
@@ -797,8 +816,8 @@ struct BoardDetailView: View {
         withAnimation(.easeInOut(duration: 0.3)) {
             scale = targetScale
             lastScale = targetScale
-            offset = CGSize(width: -pinOffset.width, height: -pinOffset.height)
-            lastOffset = offset
+            offset = clamped(CGSize(width: -pinOffset.width, height: -pinOffset.height))
+            pan = nil
         }
     }
 
@@ -866,5 +885,16 @@ struct BoardDetailView: View {
     private func reload() {
         loadTask?.cancel()
         loadTask = Task { await load() }
+    }
+}
+
+/// A column's rectangle, reaching under the bars and the notch where it touches them.
+private struct ColumnShape: SwiftUI.Shape {
+    let insets: EdgeInsets
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - insets.leading, y: rect.minY - insets.top,
+                    width: rect.width + insets.leading + insets.trailing,
+                    height: rect.height + insets.top + insets.bottom))
     }
 }

@@ -42,4 +42,12 @@ enum PinMath {
         let scale = min(available.width / selrect.width, available.height / selrect.height)
         return CGSize(width: selrect.width * scale, height: selrect.height * scale)
     }
+
+    /// How far a board zoomed to `scale` around its centre may move: until its edge meets the
+    /// viewport's. A side that fits stays centred, so a board that isn't zoomed doesn't move.
+    static func clampedOffset(_ offset: CGSize, fitted: CGSize, scale: CGFloat, in viewport: CGSize) -> CGSize {
+        let x = max(0, (fitted.width * scale - viewport.width) / 2)
+        let y = max(0, (fitted.height * scale - viewport.height) / 2)
+        return CGSize(width: min(max(offset.width, -x), x), height: min(max(offset.height, -y), y))
+    }
 }

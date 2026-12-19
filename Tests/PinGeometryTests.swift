@@ -64,4 +64,23 @@ final class PinGeometryTests: XCTestCase {
         XCTAssertFalse(PinMath.thread(try thread(frame: Board.rootFrameID, x: 150, y: 80), isOn: detail, pageBoardIDs: roots))
         XCTAssertFalse(PinMath.thread(try thread(frame: "cell", x: 150, y: 80, page: "other"), isOn: detail, pageBoardIDs: roots))
     }
+
+    // MARK: - Panning a zoomed board
+
+    /// A board that isn't zoomed stays where it is.
+    func testAFittedBoardDoesNotMove() {
+        let offset = PinMath.clampedOffset(CGSize(width: -170, height: 90), fitted: CGSize(width: 520, height: 1130),
+                                           scale: 1, in: CGSize(width: 520, height: 1300))
+        XCTAssertEqual(offset, .zero)
+    }
+
+    /// Zoomed, it moves until its edge meets the viewport's; a side that still fits doesn't.
+    func testAZoomedBoardMovesToItsEdges() {
+        let fitted = CGSize(width: 300, height: 600)
+        let viewport = CGSize(width: 800, height: 600)
+        XCTAssertEqual(PinMath.clampedOffset(CGSize(width: 500, height: -900), fitted: fitted, scale: 2, in: viewport),
+                       CGSize(width: 0, height: -300))
+        XCTAssertEqual(PinMath.clampedOffset(CGSize(width: 500, height: 100), fitted: fitted, scale: 4, in: viewport),
+                       CGSize(width: 200, height: 100))
+    }
 }
