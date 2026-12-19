@@ -9,8 +9,10 @@ import UIKit
 ///
 /// Its Inspect mode is Penpot's (``InspectPanel``): a tap picks the shape under the finger;
 /// a touch and hold measures from it to the shape under the finger, Penpot's hover.
-/// On a wide screen (the iPhone Duo's inner one, landscape) the page's other boards are a
-/// column beside the board, and the inspect panel sits on the right instead of below.
+/// On a wide screen (an iPad, the iPhone Duo's inner one, landscape) the board has
+/// sidebars as in Penpot's view mode: on the left the page's boards, or the layers while
+/// inspecting (`inspect/left_sidebar.cljs`) where there is room for both sidebars; on
+/// the right the inspect panel, or the comments list (Penpot's "Show comments list").
 struct BoardDetailView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppSettings.self) private var settings
@@ -50,6 +52,10 @@ struct BoardDetailView: View {
     @AppStorage("inspect.measureHints") private var measureHints = 0
     /// Penpot's "Show guides": the boards' layout grids and the page's guides.
     @AppStorage("board.showsGuides") private var showsGuides = false
+    /// Penpot's "Show comments list": the threads in a sidebar, on wide screens.
+    @AppStorage("board.showsCommentsList") private var showsCommentsList = false
+    /// The layer sidebar's collapsed shapes.
+    @State private var collapsedLayers: Set<String> = []
     /// The grids and guides of ``inspectBoard``, worked out once per load.
     @State private var layoutGrids: [LayoutGuides.Drawing] = []
     @State private var layoutGuideLines: [(LayoutGuides.Guide, CGPoint, CGPoint)] = []
@@ -129,10 +135,26 @@ struct BoardDetailView: View {
         PinMath.thread(thread, isOn: current, pageBoardIDs: pageBoardIDs)
     }
 
-    /// Wide enough for a second column: the iPhone Duo's inner screen, landscape.
+    /// Wide enough for a sidebar: an iPad, the iPhone Duo's inner screen, landscape.
     private var isWide: Bool { (pageWidth ?? 0) >= 600 }
+    /// Penpot's sidebars are 318 px wide (`right-sidebar-default-width`, `left-…`).
+    private static let sidebarWidth: CGFloat = 318
+    private static let boardColumnWidth: CGFloat = 200
+    /// What the board keeps at least beside the sidebars.
+    private static let minimumBoardWidth: CGFloat = 360
+
+    private var rightSidebarWidth: CGFloat { min(Self.sidebarWidth, (pageWidth ?? 0) * 0.45) }
+    private var showsCommentSidebar: Bool { isWide && showsCommentsList && !inspecting }
+    private var hasRightSidebar: Bool { isWide && (inspecting || showsCommentSidebar) }
+    /// Inspecting with room for both of Penpot's sidebars: the layers on the left, the
+    /// panel's other tabs on the right.
+    private var showsLayerSidebar: Bool {
+        inspecting && (pageWidth ?? 0) - 2 * Self.sidebarWidth >= Self.minimumBoardWidth
+    }
     private var showsBoardColumn: Bool {
-        isWide && pageBoards.count > 1 && (!inspecting || (pageWidth ?? 0) >= 900)
+        guard isWide, pageBoards.count > 1, !showsLayerSidebar else { return false }
+        let right = hasRightSidebar ? rightSidebarWidth : 0
+        return (pageWidth ?? 0) - Self.boardColumnWidth - right >= Self.minimumBoardWidth
     }
 
     /// The board's name doesn't fit beside the back button and three icons: the icons go
@@ -160,16 +182,24 @@ struct BoardDetailView: View {
         Group {
             if isWide {
                 HStack(spacing: 0) {
-                    if showsBoardColumn {
+                    if showsLayerSidebar {
+                        layerSidebar
+                            .frame(width: Self.sidebarWidth)
+                        Divider()
+                    } else if showsBoardColumn {
                         boardColumn
-                            .frame(width: 200)
+                            .frame(width: Self.boardColumnWidth)
                         Divider()
                     }
                     boardArea
                     if inspecting {
                         Divider()
                         inspectPanel
-                            .frame(width: min(340, (pageWidth ?? 0) * 0.45))
+                            .frame(width: rightSidebarWidth)
+                    } else if showsCommentSidebar {
+                        Divider()
+                        commentSidebar
+                            .frame(width: rightSidebarWidth)
                     }
                 }
             } else {
@@ -234,8 +264,15 @@ struct BoardDetailView: View {
                     Button { showsGuides.toggle() } label: {
                         AppIcon.layoutGuides.label(showsGuides ? "Hide guides" : "Show guides")
                     }
-                    Button { showThreadList = true } label: {
-                        AppIcon.comments.label("Comments in this file")
+                    if isWide {
+                        // Penpot's view mode: a sidebar beside the board.
+                        Button { toggleCommentsList() } label: {
+                            PenpotMenuCheckLabel(label: Text("Show comments list"), isOn: showsCommentsList)
+                        }
+                    } else {
+                        Button { showThreadList = true } label: {
+                            AppIcon.comments.label("Comments in this file")
+                        }
                     }
                     Button { showCanvas = true } label: {
                         AppIcon.expand.label("Open live canvas")
@@ -400,7 +437,8 @@ struct BoardDetailView: View {
     private var inspectPanel: some View {
         if let inspectBoard {
             InspectPanel(board: inspectBoard, selectedID: $inspectSelection,
-                         exportTarget: .init(fileID: fileID, pageID: current.pageID, teamID: teamID)) {
+                         exportTarget: .init(fileID: fileID, pageID: current.pageID, teamID: teamID),
+                         showsLayersTab: !showsLayerSidebar) {
                 withAnimation { inspecting = false }
             }
         } else {
@@ -408,6 +446,26 @@ struct BoardDetailView: View {
                 Color.penpotPage
                 PencilLoaderView().frame(width: 44)
             }
+        }
+    }
+
+    /// Penpot's left sidebar of the view mode's Inspect: the board's layers.
+    @ViewBuilder
+    private var layerSidebar: some View {
+        if let inspectBoard {
+            // The panel beside it shows the selection, so a second tap has nothing to open.
+            InspectLayerList(board: inspectBoard, selectedID: $inspectSelection, collapsed: $collapsedLayers) {}
+                .background(Color.penpotPage)
+        } else {
+            Color.penpotPage
+        }
+    }
+
+    /// Penpot's comments sidebar: the file's threads, this board's first.
+    private var commentSidebar: some View {
+        CommentListSidebar(threads: threads, fileID: fileID, profiles: profiles, boardID: current.id,
+                           belongsToBoard: isOnBoard, onSelect: focusThread) {
+            withAnimation { showsCommentsList = false }
         }
     }
 
@@ -462,6 +520,14 @@ struct BoardDetailView: View {
     private func toggleAddMode() {
         addMode.toggle()
         if addMode { inspecting = false }
+    }
+
+    /// The comments list and the inspect panel share the right sidebar.
+    private func toggleCommentsList() {
+        withAnimation {
+            showsCommentsList.toggle()
+            if showsCommentsList { inspecting = false }
+        }
     }
 
     private func toggleInspecting() {

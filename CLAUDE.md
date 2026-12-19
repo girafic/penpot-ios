@@ -261,12 +261,19 @@ with equal evidence:
 - **A `UIViewRepresentable` with an empty `updateUIView` never shows new input.**
   `BoardVectorView` kept its first PDF; a board redrawn live stayed old until it swaps the
   page in `updateUIView`.
-- **Wide screens** (≥ 600 pt: the iPhone Duo's inner screen, landscape): the board detail
-  puts the page's boards in a column on the left and the inspect panel on the right
-  (below the board otherwise); the column steps aside for the panel under 900 pt. The
-  widths come from `trackingWidth`, so the safe areas count: a Pro Max in landscape has
-  ~830 pt. Xcode 26.6 has no Duo simulator; an iPad build (`TARGETED_DEVICE_FAMILY=1,2`
-  on the command line, never in `project.yml`) or a phone in landscape stands in.
+- **Wide screens** (≥ 600 pt: an iPad window, the iPhone Duo's inner screen, landscape):
+  the board detail has Penpot's view-mode sidebars, decided by the width, never by the
+  device. Left: the page's boards (200 pt), or while inspecting the layers
+  (`InspectLayerList`, Penpot's `inspect/left_sidebar.cljs`) where both sidebars fit;
+  right: the inspect panel (without its Layers tab when the layers are a sidebar), or the
+  comments list (`CommentListSidebar`, Penpot's "Show comments list", a checkable entry in
+  ⋮ replacing "Comments in this file" there, `board.showsCommentsList`). Sidebars are
+  Penpot's 318 px (at most 45 % of the width), the board keeps at least 360 pt, so both
+  sidebars need ~1000 pt and the board column steps aside where it doesn't fit. Below
+  600 pt the panel sits under the board. The widths come from `trackingWidth`, so the
+  safe areas count: a Pro Max in landscape has ~830 pt. Xcode 26.6 has no Duo simulator;
+  an iPad build (`TARGETED_DEVICE_FAMILY=1,2` on the command line, never in
+  `project.yml`) or a phone in landscape stands in.
 
 ## Penpot API gotchas (bite easily)
 

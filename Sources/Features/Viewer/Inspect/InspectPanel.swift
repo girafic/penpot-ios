@@ -12,7 +12,8 @@ import UIKit
 /// titles ("Visibility", "Layout", "Font Family", …) untranslated; so does this panel.
 ///
 /// Penpot's layers sidebar (left of the board there) is the first tab here
-/// (``InspectLayerList``); the path above the tabs selects a shape's parents too. Either
+/// (``InspectLayerList``), or a sidebar of its own where the screen has room for both
+/// (`showsLayersTab` off); the path above the tabs selects a shape's parents too. Either
 /// is the way to a group, which is never under a finger by itself.
 ///
 /// Below the panels, as in Penpot: the component's annotation, and the shape's exports
@@ -22,6 +23,8 @@ struct InspectPanel: View {
     @Binding var selectedID: String
     /// Where the shape is, for its exports; none, no export section.
     var exportTarget: ExportTarget? = nil
+    /// The layer list is a tab here; off where it is a sidebar beside the board.
+    var showsLayersTab = true
     let onClose: () -> Void
 
     struct ExportTarget {
@@ -76,14 +79,22 @@ struct InspectPanel: View {
     private var shape: InspectBoard.Object { board.shape(selectedID) ?? [:] }
     private var objects: [String: InspectBoard.Object] { board.objects }
 
+    /// The tab on screen: Styles while the layer list is a sidebar of its own.
+    private var shownTab: Tab { !showsLayersTab && tab == .layers ? .styles : tab }
+
+    private var tabSegments: [(Tab, Text)] {
+        let tabs: [(Tab, Text)] = [(.layers, Text("Layers")), (.styles, Text("Styles")),
+                                   (.computed, Text("Computed")), (.code, Text("Code"))]
+        return showsLayersTab ? tabs : Array(tabs.dropFirst())
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
-            PenpotSegmentedPicker(selection: $tab, segments: [(.layers, Text("Layers")), (.styles, Text("Styles")),
-                                                              (.computed, Text("Computed")), (.code, Text("Code"))])
+            PenpotSegmentedPicker(selection: Binding(get: { shownTab }, set: { tab = $0 }), segments: tabSegments)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
-            if tab == .layers {
+            if shownTab == .layers {
                 // Keeps its place while the selection changes.
                 InspectLayerList(board: board, selectedID: $selectedID, collapsed: $collapsedLayers) {
                     withAnimation(.easeOut(duration: 0.18)) { tab = .styles }
@@ -91,7 +102,7 @@ struct InspectPanel: View {
             } else {
                 ScrollView {
                     Group {
-                        switch tab {
+                        switch shownTab {
                         case .code: code
                         case .computed: info
                         default: styles
@@ -101,7 +112,7 @@ struct InspectPanel: View {
                     .padding(.bottom, 16)
                 }
                 // Another tab or shape starts at its top.
-                .id("\(tab)|\(selectedID)")
+                .id("\(shownTab)|\(selectedID)")
             }
         }
         .background(Color.penpotPage)
@@ -150,7 +161,7 @@ struct InspectPanel: View {
                     .foregroundStyle(Color.penpotIconGray)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                if tab == .styles || tab == .computed { colorSpaceMenu }
+                if shownTab == .styles || shownTab == .computed { colorSpaceMenu }
                 Button(action: onClose) { AppIcon.closeFilled.image(size: 16) }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.penpotIconGray)
