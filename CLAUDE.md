@@ -278,7 +278,16 @@ with equal evidence:
   status bar do: on a dark page a light sidebar hid the clock. The player shows the comments list beside the stage in comments
   mode only, never in full screen, as Penpot's view mode; its boards stay in Penpot's
   strip at the bottom. One setting for all three (`comments.showsList`); the widths are
-  `WideLayout`'s. The widths come from `trackingWidth`, so the
+  `WideLayout`'s. The dashboard, in a regular-width window at least 700 pt wide, is a
+  `NavigationSplitView`: Penpot's dashboard sidebar (`DashboardSidebar`, the inbox and
+  files kept offline above Penpot's team selector, then the team's search, recent files,
+  projects, drafts, members, sources, recently deleted and pinned projects; counts from
+  `TeamOverview`, which the phone's team screen reads too) and the pick beside it in its
+  own `NavigationStack`, so the sidebar stays while a project or file opens there; the
+  system's button hides it. Settings is a pick too (the avatar). The stack gets a new
+  identity per pick: what a screen pushed with its own link isn't in `path` and stayed
+  over the next pick. Below that width, or compact, the phone's stack. Never let the
+  split view collapse on its own: its compact mode only navigates from a `List`. The widths come from `trackingWidth`, so the
   safe areas count: a Pro Max in landscape has ~830 pt. Xcode 26.6 has no Duo simulator;
   an iPad build (`TARGETED_DEVICE_FAMILY=1,2` on the command line, never in
   `project.yml`) or a phone in landscape stands in.

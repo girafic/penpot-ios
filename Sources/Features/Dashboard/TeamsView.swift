@@ -28,37 +28,41 @@ struct TeamsView: View {
     /// The teams have been asked for (in or failed): a link's team can be looked up.
     @State private var teamsLoaded = false
 
+    // The wide layout (an iPad, the iPhone Duo's inner screen): Penpot's dashboard, its
+    // sidebar on the left (``DashboardSidebar``), the picked screen beside it.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var width: CGFloat?
+    @State private var sidebarTeamID: String?
+    @State private var sidebarSection: DashboardSection = .projects
+    @State private var sidebarOverview: TeamOverview?
+
+    /// Room for the sidebar and a screen beside it. A compact window keeps the phone's
+    /// stack, which a split view would otherwise collapse into on its own terms.
+    private var usesSidebar: Bool {
+        horizontalSizeClass == .regular && (width ?? 0) >= 700 && !teams.isEmpty
+    }
+
+    private var sidebarTeam: Team? {
+        teams.first { $0.id == sidebarTeamID } ?? teams.first
+    }
+
     var body: some View {
-        NavigationStack(path: $path) {
-            content
-                .penpotPageBackground()
-                .navigationTitle("Dashboard")
-                .accountSubtitle()
-                .toolbar {
-                    profileToolbarItem
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { showsOpenLink = true } label: {
-                            AppIcon.externalLink.image
-                        }
-                        .accessibilityLabel("Open Link")
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { newTeamName = ""; showingCreateTeam = true } label: {
-                            AppIcon.add.image
-                        }
-                        .accessibilityLabel("New Team")
-                    }
-                    // No account menu here: logging out lives in Settings, one tap away
-                    // behind the profile avatar.
-                }
-                .task { await load() }
-                .refreshable { await load() }
-                .navigationDestination(for: LinkedFile.self) { linked in
-                    // Its own identity: a second link to the same place would otherwise
-                    // find the view of the first, which has followed its link already.
-                    FileViewerView(file: linked.item, link: linked.link)
-                        .id(linked)
-                }
+        Group {
+            if usesSidebar {
+                splitLayout
+            } else {
+                stackLayout
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .task { await load() }
+        // The sidebar's team: its projects and counts.
+        .task(id: usesSidebar ? sidebarTeam?.id : nil) {
+            guard usesSidebar, let team = sidebarTeam, sidebarOverview?.team.id != team.id else { return }
+            let overview = TeamOverview(team: team)
+            sidebarOverview = overview
+            await overview.load(appState: appState)
+        }
                 .sheet(isPresented: $showsOpenLink, onDismiss: openPickedLink) {
                     OpenLinkSheet { pickedLink = $0 }
                 }
@@ -85,6 +89,166 @@ struct TeamsView: View {
                 .onChange(of: teamPhotoItem) { _, item in
                     if let item { Task { await uploadTeamPhoto(item) } }
                 }
+    }
+
+    /// The phone's dashboard: the teams, each a push away.
+    private var stackLayout: some View {
+        NavigationStack(path: $path) {
+            content
+                .penpotPageBackground()
+                .navigationTitle("Dashboard")
+                .accountSubtitle()
+                .toolbar {
+                    profileToolbarItem
+                    openLinkToolbarItem
+                    newTeamToolbarItem
+                    // No account menu here: logging out lives in Settings, one tap away
+                    // behind the profile avatar.
+                }
+                .refreshable { await load() }
+                .navigationDestination(for: LinkedFile.self) { linked in
+                    // Its own identity: a second link to the same place would otherwise
+                    // find the view of the first, which has followed its link already.
+                    FileViewerView(file: linked.item, link: linked.link)
+                        .id(linked)
+                }
+        }
+    }
+
+    /// Penpot's dashboard on a wide screen: the sidebar, and the screen picked in it with
+    /// its own navigation, so the sidebar stays while that screen goes deeper.
+    private var splitLayout: some View {
+        NavigationSplitView {
+            DashboardSidebar(
+                teams: teams, team: sidebarTeam, overview: sidebarOverview, section: sidebarSection,
+                unreadCount: unreadThreads.count, offlineCount: offlineFiles.count,
+                onSelectTeam: { team in
+                    guard team.id != sidebarTeam?.id || sidebarSection.isTeamSection == false else { return }
+                    sidebarTeamID = team.id
+                    sidebarSection = .projects
+                    path = NavigationPath()
+                },
+                onSelect: { section in
+                    sidebarSection = section
+                    path = NavigationPath()
+                },
+                onNewTeam: { newTeamName = ""; showingCreateTeam = true },
+                teamActions: { team in teamMenu(team) })
+            .penpotPageBackground()
+            .navigationTitle("Dashboard")
+            .accountSubtitle()
+            .toolbar {
+                profileToolbarItem
+                openLinkToolbarItem
+            }
+            .refreshable {
+                await load()
+                await sidebarOverview?.load(appState: appState)
+            }
+            .confirmationDialog("Delete Team", isPresented: Binding(get: { teamToDelete != nil },
+                                                                     set: { if !$0 { teamToDelete = nil } }),
+                                presenting: teamToDelete) { team in
+                Button("Delete", role: .destructive) { Task { await delete(team) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { team in
+                Text("“\(team.displayName)” and all of its projects and files will be deleted.")
+            }
+            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
+        } detail: {
+            NavigationStack(path: $path) {
+                sidebarDetail
+                    .navigationDestination(for: LinkedFile.self) { linked in
+                        FileViewerView(file: linked.item, link: linked.link)
+                            .id(linked)
+                    }
+                    .navigationDestination(for: Team.self) { team in
+                        TeamDashboardView(team: team, onTeamGone: teamGone)
+                    }
+            }
+            // Another pick is another stack: what was pushed by a view's own link (a file
+            // from a project) isn't in `path`, and stayed over the next pick.
+            .id("\(sidebarTeam?.id ?? "")|\(sidebarSection)")
+        }
+    }
+
+    /// The screen the sidebar picked.
+    @ViewBuilder
+    private var sidebarDetail: some View {
+        switch sidebarSection {
+        case .comments:
+            CommentsInboxView(teams: teams, threads: $unreadThreads)
+        case .offline:
+            OfflineFilesView()
+        case .settings:
+            SettingsView()
+        default:
+            if let team = sidebarTeam, let overview = sidebarOverview, overview.team.id == team.id {
+                teamSection(team, overview)
+            } else {
+                LoadingView(message: "Loading projects…")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func teamSection(_ team: Team, _ overview: TeamOverview) -> some View {
+        let reload: () async -> Void = { await overview.load(appState: appState) }
+        switch sidebarSection {
+        case .search:
+            TeamSearchView(team: team, projects: overview.activeProjects)
+        case .recent:
+            TeamRecentFilesView(team: team, initialFiles: overview.recentFiles, projects: overview.activeProjects)
+        case .drafts:
+            if let drafts = overview.defaultProject {
+                ProjectFilesView(project: drafts)
+            } else {
+                LoadingView(message: "Loading projects…")
+            }
+        case .members:
+            TeamMembersView(team: team, onTeamLeft: teamGone)
+        case .fonts:
+            FontsView(team: team)
+        case .libraries:
+            LibrariesView(team: team)
+        case .templates:
+            TemplatesView(team: team)
+        case .deleted:
+            DeletedFilesView(team: team, onChanged: reload)
+        case .project(let id):
+            if let project = overview.activeProjects.first(where: { $0.id == id }) {
+                ProjectFilesView(project: project)
+            } else {
+                LoadingView(message: "Loading projects…")
+            }
+        default:
+            ProjectsListView(team: team, onProjectsChanged: reload)
+        }
+    }
+
+    /// The user left a team: no screen of it may stay, and the teams load again.
+    private func teamGone() {
+        path = NavigationPath()
+        sidebarTeamID = nil
+        sidebarSection = .projects
+        sidebarOverview = nil
+        Task { await load() }
+    }
+
+    private var openLinkToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showsOpenLink = true } label: {
+                AppIcon.externalLink.image
+            }
+            .accessibilityLabel("Open Link")
+        }
+    }
+
+    private var newTeamToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { newTeamName = ""; showingCreateTeam = true } label: {
+                AppIcon.add.image
+            }
+            .accessibilityLabel("New Team")
         }
     }
 
@@ -107,14 +271,16 @@ struct TeamsView: View {
 
     private func profileItem(leadingInset: CGFloat) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            NavigationLink { SettingsView() } label: {
-                avatar(photoID: appState.profile?.photoId,
-                       fallbackIcon: .user,
-                       initials: appState.profile?.displayName ?? SessionStore.email,
-                       // 44pt = the exact diameter of the glass capsule iOS 26 draws
-                       // around the "+" opposite it, so both bar items read as one size.
-                       size: 44)
-                    .padding(.leading, leadingInset)
+            Group {
+                if usesSidebar {
+                    // Beside the sidebar, as every pick there.
+                    Button {
+                        sidebarSection = .settings
+                        path = NavigationPath()
+                    } label: { profileAvatar(leadingInset: leadingInset) }
+                } else {
+                    NavigationLink { SettingsView() } label: { profileAvatar(leadingInset: leadingInset) }
+                }
             }
             .accessibilityLabel(
                 appState.profile?.displayName ?? SessionStore.email ?? String.appLocalized("Account"))
@@ -140,6 +306,16 @@ struct TeamsView: View {
                 }
             }
         }
+    }
+
+    private func profileAvatar(leadingInset: CGFloat) -> some View {
+        avatar(photoID: appState.profile?.photoId,
+               fallbackIcon: .user,
+               initials: appState.profile?.displayName ?? SessionStore.email,
+               // 44pt = the exact diameter of the glass capsule iOS 26 draws
+               // around the "+" opposite it, so both bar items read as one size.
+               size: 44)
+            .padding(.leading, leadingInset)
     }
 
     /// The account's files kept offline (``OfflineFiles``).
@@ -247,12 +423,9 @@ struct TeamsView: View {
                 .padding(.vertical, 12)
             }
             .navigationDestination(for: Team.self) { team in
-                TeamDashboardView(team: team, onTeamGone: {
-                    // The user left this team: pop everything and refresh the list so no
-                    // screen of a team they no longer belong to stays on the stack.
-                    path = NavigationPath()
-                    Task { await load() }
-                })
+                // The user left this team: pop everything and refresh the list so no
+                // screen of a team they no longer belong to stays on the stack.
+                TeamDashboardView(team: team, onTeamGone: teamGone)
             }
         }
     }
@@ -329,7 +502,17 @@ struct TeamsView: View {
               StoredAccount.sameServer(account.server, link.server) else { return }
         appState.pendingLink = nil
         var newPath = NavigationPath()
-        if let team = teams.first(where: { $0.id == link.teamID }) { newPath.append(team) }
+        if usesSidebar {
+            // The team is the sidebar's; the file opens beside it.
+            if let team = teams.first(where: { $0.id == link.teamID }), team.id != sidebarTeam?.id {
+                sidebarTeamID = team.id
+                sidebarSection = .projects
+            } else if !sidebarSection.isTeamSection {
+                sidebarSection = .projects
+            }
+        } else if let team = teams.first(where: { $0.id == link.teamID }) {
+            newPath.append(team)
+        }
         if let fileID = link.fileID {
             newPath.append(LinkedFile(link: link, fileID: fileID))
         }

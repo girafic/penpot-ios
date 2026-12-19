@@ -9,25 +9,28 @@ struct TeamDashboardView: View {
     /// members screen), so the owner of the navigation stack can pop and refresh.
     var onTeamGone: (() -> Void)? = nil
 
-    @State private var projects: [Project] = []
-    /// nil until loaded (or when the fetch failed) — the row then shows no count.
-    @State private var memberCount: Int?
-    /// nil until loaded (or on servers without the trash API) — the row then shows no count.
-    @State private var deletedCount: Int?
-    /// Font FAMILIES (matching the grouped Fonts screen), not individual variants.
-    @State private var fontCount: Int?
-    @State private var libraryCount: Int?
-    @State private var templateCount: Int?
-    /// The team's recently modified files; empty hides the section.
-    @State private var recentFiles: [FileListItem] = []
-    @State private var isLoading = true
-    @State private var errorMessage: String?
+    /// The projects, counts and recent files, shared with the wide dashboard's sidebar.
+    @State private var overview: TeamOverview
 
-    /// Active (non-deleted) projects in API order.
-    private var activeProjects: [Project] { projects.filter { $0.deletedAt == nil } }
-    private var defaultProject: Project? { activeProjects.first(where: \.isDefaultProject) }
-    private var regularProjects: [Project] { activeProjects.filter { !$0.isDefaultProject } }
-    private var pinnedProjects: [Project] { regularProjects.filter(\.isPinnedFlag) }
+    init(team: Team, onTeamGone: (() -> Void)? = nil) {
+        self.team = team
+        self.onTeamGone = onTeamGone
+        _overview = State(initialValue: TeamOverview(team: team))
+    }
+
+    private var projects: [Project] { overview.projects }
+    private var memberCount: Int? { overview.memberCount }
+    private var deletedCount: Int? { overview.deletedCount }
+    private var fontCount: Int? { overview.fontCount }
+    private var libraryCount: Int? { overview.libraryCount }
+    private var templateCount: Int? { overview.templateCount }
+    private var recentFiles: [FileListItem] { overview.recentFiles }
+    private var isLoading: Bool { overview.isLoading }
+    private var errorMessage: String? { overview.errorMessage }
+    private var activeProjects: [Project] { overview.activeProjects }
+    private var defaultProject: Project? { overview.defaultProject }
+    private var regularProjects: [Project] { overview.regularProjects }
+    private var pinnedProjects: [Project] { overview.pinnedProjects }
 
     // Search lives on its own pushed screen (TeamSearchView): a searchable drawer
     // attached here ghost-painted over the menu during the dashboard push, and
@@ -246,39 +249,6 @@ struct TeamDashboardView: View {
     }
 
     private func load() async {
-        guard let client = appState.client else { return }
-        isLoading = true
-        errorMessage = nil
-        do {
-            // The counts are garnish — a failing fetch (flaky connection, trash needs
-            // Penpot ≥ 2.12) must not blank the menu.
-            async let loadedProjects = client.projects(teamID: team.id)
-            async let loadedDeleted = try? client.deletedFiles(teamID: team.id)
-            async let loadedFonts = try? client.fontVariants(teamID: team.id)
-            async let loadedLibraries = try? client.sharedLibraries(teamID: team.id)
-            async let loadedTemplates = try? client.builtinTemplates()
-            async let loadedRecent = try? client.recentFiles(teamID: team.id)
-            if team.isDefault != true {
-                // No members row for the personal team — skip the extra request there.
-                async let loadedMembers = try? client.teamMembers(teamID: team.id)
-                memberCount = await loadedMembers?.count
-            }
-            projects = try await loadedProjects
-            deletedCount = await loadedDeleted?.count
-            // Families, not variants — the Fonts screen groups by family.
-            fontCount = await loadedFonts.map { variants in
-                Set(variants.map { $0.fontId ?? $0.fontFamily }).count
-            }
-            libraryCount = await loadedLibraries?.count
-            templateCount = await loadedTemplates?.count
-            recentFiles = await loadedRecent ?? []
-        } catch {
-            if case PenpotError.unauthorized = error {
-                appState.logout()
-            } else {
-                errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            }
-        }
-        isLoading = false
+        await overview.load(appState: appState)
     }
 }
