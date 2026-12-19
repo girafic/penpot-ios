@@ -104,6 +104,7 @@ struct FileViewerView: View {
             .onAppear {
                 if let client = appState.client { live.start(client: client) }
             }
+            .onRemoval { live.stop() }
             // Pages added, renamed or deleted, a version restored, a connection lost: the
             // outline again (revalidated, so cheap when nothing changed).
             .onChange(of: live.reloadCount) { Task { await load() } }
@@ -217,8 +218,8 @@ struct FileViewerView: View {
                 .buttonStyle(.penpot(.primary, size: .compact))
                 .disabled(selection.isEmpty)
         }
-        .padding(.horizontal, 16)
         .penpotReadableWidth(.form)
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }

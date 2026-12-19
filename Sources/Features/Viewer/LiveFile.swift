@@ -110,9 +110,20 @@ final class LiveFile {
 
     deinit { connection?.cancel() }
 
-    /// Keeps the file live until it is released, reconnecting with a growing pause. Changes
-    /// made while it was away are unknown, so a reconnect loads the file again. The task
-    /// holds the file weakly: closing the file ends it.
+    /// Ends the connection: the file's screen is gone. Not left to `deinit`: the link that
+    /// opened the file keeps this object, as its screen's initial state, for as long as the
+    /// list behind it lives, and the socket with it. Opened again, the file then showed the
+    /// user themselves as "Also in this file", and to everyone else they never left.
+    func stop() {
+        connection?.cancel()
+        connection = nil
+        peers = []
+        pointers = [:]
+    }
+
+    /// Keeps the file live until ``stop()``, reconnecting with a growing pause. Changes made
+    /// while it was away are unknown, so a reconnect loads the file again. The task holds
+    /// the file weakly: releasing it ends the connection too.
     func start(client: PenpotClient) {
         guard connection == nil else { return }
         let fileID = fileID

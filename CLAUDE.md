@@ -258,7 +258,11 @@ with equal evidence:
 - **A view's `.task` ends as soon as another view is pushed over it.** The file grid's
   websocket ran in a `.task` and closed the moment a board detail opened, exactly when
   live changes matter. Anything that must outlive navigation inside a screen belongs to an
-  object with its own `Task` (`LiveFile.start`, ended in `deinit`, holding itself weakly).
+  object with its own `Task` (`LiveFile.start`), ended by `.onRemoval`
+  (`LiveFile.stop`), which comes when the screen is closed, also from under a board. Not by
+  `deinit`: SwiftUI keeps a closed screen's state (the link that opened it holds its
+  initial values), so every file ever opened kept its socket, and opened again it showed
+  the user themselves as "Also in this file".
 - **A `UIViewRepresentable` with an empty `updateUIView` never shows new input.**
   `BoardVectorView` kept its first PDF; a board redrawn live stayed old until it swaps the
   page in `updateUIView`.
