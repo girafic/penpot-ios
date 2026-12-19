@@ -288,9 +288,12 @@ with equal evidence:
   projects, drafts, members, sources, recently deleted and pinned projects; counts from
   `TeamOverview`, which the phone's team screen reads too) and the pick beside it in its
   own `NavigationStack`, so the sidebar stays while a project or file opens there; the
-  system's button hides it. Settings is a pick too (the avatar). The stack gets a new
-  identity per pick: what a screen pushed with its own link isn't in `path` and stayed
-  over the next pick. Below that width, or compact, the phone's stack. Never let the
+  system's button hides it. Settings is a pick too (the avatar). Every pick
+  starts the stack anew (`TeamsView.fromTheStart`): a screen pushed with its own link isn't
+  in `path`, and the split view keeps its detail screens even under a new identity, so
+  `NavigationProbe` pops the UIKit stack first and the pick follows a turn later (in the
+  same turn the new screen's first load is cancelled, a pushed one stays blank).
+  Below that width, or compact, the phone's stack. Never let the
   split view collapse on its own: its compact mode only navigates from a `List`. The widths come from `trackingWidth`, so the
   safe areas count: a Pro Max in landscape has ~830 pt. Xcode 26.6 has no Duo simulator;
   an iPad build (`TARGETED_DEVICE_FAMILY=1,2` on the command line, never in

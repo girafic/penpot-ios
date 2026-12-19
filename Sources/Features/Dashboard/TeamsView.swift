@@ -35,6 +35,8 @@ struct TeamsView: View {
     @State private var sidebarTeamID: String?
     @State private var sidebarSection: DashboardSection = .projects
     @State private var sidebarOverview: TeamOverview?
+    /// The picked screen's navigation, for a pick to leave what was opened from it.
+    @State private var sidebarNavigation = NavigationProbe.Target()
 
     /// Room for the sidebar and a screen beside it. A compact window keeps the phone's
     /// stack, which a split view would otherwise collapse into on its own terms.
@@ -123,15 +125,10 @@ struct TeamsView: View {
                 teams: teams, team: sidebarTeam, overview: sidebarOverview, section: sidebarSection,
                 unreadCount: unreadThreads.count, offlineCount: offlineFiles.count,
                 onSelectTeam: { team in
-                    guard team.id != sidebarTeam?.id || sidebarSection.isTeamSection == false else { return }
                     sidebarTeamID = team.id
-                    sidebarSection = .projects
-                    path = NavigationPath()
+                    pick(.projects)
                 },
-                onSelect: { section in
-                    sidebarSection = section
-                    path = NavigationPath()
-                },
+                onSelect: pick,
                 onNewTeam: { newTeamName = ""; showingCreateTeam = true },
                 teamActions: { team in teamMenu(team) })
             .penpotPageBackground()
@@ -157,6 +154,9 @@ struct TeamsView: View {
         } detail: {
             NavigationStack(path: $path) {
                 sidebarDetail
+                    // Two pinned projects, or two teams' projects, are the same kind of screen.
+                    .id("\(sidebarTeam?.id ?? "")|\(sidebarSection)")
+                    .background(NavigationProbe(target: sidebarNavigation))
                     .navigationDestination(for: LinkedFile.self) { linked in
                         FileViewerView(file: linked.item, link: linked.link)
                             .id(linked)
@@ -165,9 +165,24 @@ struct TeamsView: View {
                         TeamDashboardView(team: team, onTeamGone: teamGone)
                     }
             }
-            // Another pick is another stack: what was pushed by a view's own link (a file
-            // from a project) isn't in `path`, and stayed over the next pick.
-            .id("\(sidebarTeam?.id ?? "")|\(sidebarSection)")
+        }
+    }
+
+    /// A pick in the sidebar: its screen, from the start.
+    private func pick(_ section: DashboardSection) {
+        fromTheStart { sidebarSection = section }
+    }
+
+    /// Leaves what is open beside the sidebar, then goes on. Only once the stack is back at
+    /// its start: a screen put in while the others still go appears, disappears and appears
+    /// again, its first load cancelled, and one pushed stays blank.
+    private func fromTheStart(_ goOn: @escaping @MainActor () -> Void) {
+        let leavesScreens = sidebarNavigation.popToRoot()
+        path = NavigationPath()
+        if leavesScreens {
+            Task { @MainActor in goOn() }
+        } else {
+            goOn()
         }
     }
 
@@ -227,9 +242,8 @@ struct TeamsView: View {
 
     /// The user left a team: no screen of it may stay, and the teams load again.
     private func teamGone() {
-        path = NavigationPath()
         sidebarTeamID = nil
-        sidebarSection = .projects
+        pick(.projects)
         sidebarOverview = nil
         Task { await load() }
     }
@@ -275,8 +289,7 @@ struct TeamsView: View {
                 if usesSidebar {
                     // Beside the sidebar, as every pick there.
                     Button {
-                        sidebarSection = .settings
-                        path = NavigationPath()
+                        pick(.settings)
                     } label: { profileAvatar(leadingInset: leadingInset) }
                 } else {
                     NavigationLink { SettingsView() } label: { profileAvatar(leadingInset: leadingInset) }
@@ -503,21 +516,24 @@ struct TeamsView: View {
               let account = SessionStore.accounts.first(where: { $0.id == accountID }),
               StoredAccount.sameServer(account.server, link.server) else { return }
         appState.pendingLink = nil
-        var newPath = NavigationPath()
+        let team = teams.first { $0.id == link.teamID }
+        let file = link.fileID.map { LinkedFile(link: link, fileID: $0) }
         if usesSidebar {
             // The team is the sidebar's; the file opens beside it.
-            if let team = teams.first(where: { $0.id == link.teamID }), team.id != sidebarTeam?.id {
-                sidebarTeamID = team.id
-                sidebarSection = .projects
-            } else if !sidebarSection.isTeamSection {
-                sidebarSection = .projects
+            fromTheStart {
+                if let team, team.id != sidebarTeam?.id {
+                    sidebarTeamID = team.id
+                    sidebarSection = .projects
+                } else if !sidebarSection.isTeamSection {
+                    sidebarSection = .projects
+                }
+                if let file { path.append(file) }
             }
-        } else if let team = teams.first(where: { $0.id == link.teamID }) {
-            newPath.append(team)
+            return
         }
-        if let fileID = link.fileID {
-            newPath.append(LinkedFile(link: link, fileID: fileID))
-        }
+        var newPath = NavigationPath()
+        if let team { newPath.append(team) }
+        if let file { newPath.append(file) }
         path = newPath
     }
 
