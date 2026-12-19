@@ -183,7 +183,7 @@ Every screen is built from `Sources/Common`; there is no `List` or `Form` left i
 | `.toggleStyle(.penpot)` | every `Toggle`: Penpot's 30×18 switch (×1.2), not iOS 26's 63×28 one |
 | `.navigationChromeFollowsAppearance()` | a page or page state with no scroll view (see the traps below) |
 | `.accountSubtitle()` | a dashboard or team screen: the active account under the title |
-| `.penpotReadableWidth(.auth/.form/.list/.table)` | a screen's column of cards or fields, centred on wide screens: Penpot's 412 (sign-in), 500 (settings forms), 712 (lists), 1000 (team tables); grids of files stay wide |
+| `.penpotReadableWidth(.auth/.form/.list/.table)` | a screen's column of cards or fields, centred on wide screens: Penpot's 412 (sign-in; `EmptyStateView` and `ErrorStateView` too), 500 (settings forms, tabs and bottom bars), 712 (lists), 1000 (team tables); grids of files stay wide |
 
 **Icons** come from Penpot's set via `Scripts/fetch-penpot-icons.sh`. Penpot's icons are
 Feather icons scaled to 2/3. Icons Penpot lacks are drawn in that style in

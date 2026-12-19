@@ -2,7 +2,8 @@ import SwiftUI
 
 // These states stand in for a page's scroll view while it loads, fails or is empty, so each
 // keeps the navigation bar following a live light/dark switch itself
-// (`navigationChromeFollowsAppearance`).
+// (`navigationChromeFollowsAppearance`). Their texts are short: on a wide screen they keep the
+// sign-in form's width instead of one line across the page.
 
 struct LoadingView: View {
     var message: LocalizedStringKey = "Loading…"
@@ -58,6 +59,7 @@ struct ErrorStateView: View {
                     .buttonStyle(.penpot(.secondary, size: .compact, besidePrimary: retry != nil))
             }
         }
+        .penpotReadableWidth(.auth)
         .navigationChromeFollowsAppearance()
     }
 }
@@ -85,6 +87,7 @@ struct EmptyStateView<Actions: View>: View {
         } actions: {
             actions
         }
+        .penpotReadableWidth(.auth)
         .navigationChromeFollowsAppearance()
     }
 }

@@ -42,6 +42,7 @@ struct FileAssetsView: View {
                         (.assets, Text("Assets")),
                         (.tokens, Text("Tokens")),
                     ])
+                    .penpotReadableWidth(.form)
                 }
                 switch tab {
                 case .assets: assetsContent

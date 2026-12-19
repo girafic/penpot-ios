@@ -97,6 +97,7 @@ struct VersionPreviewView: View {
                 }
             }
         }
+        .penpotReadableWidth(.form)
         .padding(16)
         .background(.bar)
     }
@@ -410,6 +411,7 @@ struct VersionCompareView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            .penpotReadableWidth(.form)
             .padding(12)
             .background(.bar)
         }

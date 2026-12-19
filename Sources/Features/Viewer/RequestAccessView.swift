@@ -43,6 +43,7 @@ struct RequestAccessView: View {
                 .fixedSize()
             }
         }
+        .penpotReadableWidth(.auth)
         .navigationChromeFollowsAppearance()
     }
 

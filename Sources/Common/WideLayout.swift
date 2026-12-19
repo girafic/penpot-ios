@@ -22,9 +22,11 @@ enum WideLayout {
 /// The widest a column of content gets on a wide screen, centred there; on a phone it is
 /// the screen's width anyway. Penpot's own widths where it has one.
 enum ReadableWidth: CGFloat {
-    /// Penpot's sign-in and sign-up forms (`.auth-content`, 412 px).
+    /// Penpot's sign-in and sign-up forms (`.auth-content`, 412 px); also the message of an
+    /// empty or failed page.
     case auth = 412
-    /// Penpot's settings forms (`$sz-500`).
+    /// Penpot's settings forms (`$sz-500`); also tabs, sliders and a bar's buttons, which a
+    /// wide screen would put a hand's width apart.
     case form = 500
     /// A column of cards Penpot has no page for (the team's menu, the inbox): Penpot's
     /// `$sz-712`, between its forms and its tables.

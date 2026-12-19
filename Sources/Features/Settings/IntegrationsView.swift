@@ -59,6 +59,7 @@ struct IntegrationsView: View {
                 Button("Create Token") { showingCreate = true }
                     .buttonStyle(.penpot(.primary, size: .compact))
             }
+            .penpotReadableWidth(.auth)
             .navigationChromeFollowsAppearance()
         } else {
             ScrollView {

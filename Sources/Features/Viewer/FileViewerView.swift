@@ -218,6 +218,7 @@ struct FileViewerView: View {
                 .disabled(selection.isEmpty)
         }
         .padding(.horizontal, 16)
+        .penpotReadableWidth(.form)
         .padding(.vertical, 10)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
