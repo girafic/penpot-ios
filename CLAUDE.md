@@ -650,7 +650,10 @@ with equal evidence:
   since (`VersionComparison`: the page now from `get-page`, each board's subtree
   fingerprint as `LiveFile` takes it), the boards added since below them. A board opens
   `VersionCompareView`: the version left of a divider, the board now right of it, both at
-  one scale from their top-left corner; or the board now over the version at the
+  one scale from their top-left corner (`VersionCompareLayout`: a phone's width, a tall
+  board scrolls; on a wide screen the whole board in view, centred, unless that made it
+  narrower than 200 pt: then it scrolls, 360 pt wide);
+  or the board now over the version at the
   slider's opacity ("Overlay"); or "Differences" (`VersionDifferences`, the app's own):
   both drawn into bitmaps, every pixel where a channel differs by more than 40 marked in
   `$pink-400`, the rest the board now faded to a light gray. Penpot's banner, "Previewing version: …" with
@@ -902,7 +905,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 348 tests across 32 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 353 tests across 32 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

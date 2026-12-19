@@ -133,4 +133,57 @@ final class FileVersionTests: XCTestCase {
         XCTAssertEqual(old.key(for: board, kind: .vector).revision, 0)
         XCTAssertNotEqual(live.key(for: board, kind: .vector), old.key(for: board, kind: .vector))
     }
+
+    // MARK: - Where the compared boards go
+
+    /// A phone's screen: the boards take its width, as ever, and a tall one scrolls.
+    func testComparedBoardsTakeAPhonesWidth() {
+        let layout = VersionCompareLayout(boards: CGSize(width: 402, height: 874), in: CGSize(width: 393, height: 600))
+        XCTAssertEqual(layout.frame.minX, 16)
+        XCTAssertEqual(layout.frame.minY, 16)
+        XCTAssertEqual(layout.frame.width, 361)
+        XCTAssertEqual(layout.frame.height, 361 * 874 / 402, accuracy: 0.01)
+        XCTAssertEqual(layout.handleY, 300)
+    }
+
+    /// An iPad in landscape: a phone's board shows whole and in the middle.
+    func testAPhonesBoardShowsWholeOnAWideScreen() {
+        let layout = VersionCompareLayout(boards: CGSize(width: 402, height: 874), in: CGSize(width: 1376, height: 830))
+        XCTAssertEqual(layout.frame.height, 798, accuracy: 0.01)
+        XCTAssertEqual(layout.frame.width, 402 * layout.scale, accuracy: 0.01)
+        XCTAssertEqual(layout.frame.midX, 688, accuracy: 0.01)
+        XCTAssertEqual(layout.frame.minY, 16, accuracy: 0.01)
+        XCTAssertEqual(layout.handleY, 415, accuracy: 0.01)
+    }
+
+    /// A lower one (an 11-inch iPad, the overlay's slider shown) still shows it whole.
+    func testAPhonesBoardShowsWholeOnASmallerTablet() {
+        let layout = VersionCompareLayout(boards: CGSize(width: 402, height: 874), in: CGSize(width: 1210, height: 590))
+        XCTAssertEqual(layout.frame.height, 558, accuracy: 0.01)
+        XCTAssertEqual(layout.frame.maxY, 574, accuracy: 0.01)
+    }
+
+    /// A phone in landscape is too low for that: the board scrolls.
+    func testAPhonesBoardScrollsOnAPhoneInLandscape() {
+        let layout = VersionCompareLayout(boards: CGSize(width: 402, height: 874), in: CGSize(width: 750, height: 220))
+        XCTAssertEqual(layout.frame.width, 360)
+        XCTAssertEqual(layout.frame.minY, 16)
+        XCTAssertEqual(layout.handleY, 110)
+    }
+
+    /// A long page stays readable there and scrolls; a wide board takes the width and sits
+    /// in the middle, the handle on it.
+    func testLongAndWideBoardsOnAWideScreen() {
+        let view = CGSize(width: 1376, height: 830)
+        let long = VersionCompareLayout(boards: CGSize(width: 1080, height: 6510), in: view)
+        XCTAssertEqual(long.frame.width, 360)
+        XCTAssertEqual(long.frame.height, 2170, accuracy: 0.01)
+        XCTAssertEqual(long.handleY, 415)
+
+        let wide = VersionCompareLayout(boards: CGSize(width: 1920, height: 600), in: view)
+        XCTAssertEqual(wide.frame.width, 1344)
+        XCTAssertEqual(wide.frame.height, 420, accuracy: 0.01)
+        XCTAssertEqual(wide.frame.midY, 415, accuracy: 0.01)
+        XCTAssertEqual(wide.handleY, 415, accuracy: 0.01)
+    }
 }

@@ -305,6 +305,41 @@ private struct VersionBoardCard: View {
     }
 }
 
+/// Where the compared boards go: as wide as a phone's screen, a tall one scrolling; on a wide
+/// screen the whole board in view, in the middle, where the full width would blow a phone's
+/// board up to a few times its size.
+struct VersionCompareLayout: Equatable {
+    static let inset: CGFloat = 16
+    /// On a wide screen, a board that would get narrower than this to show whole (a long
+    /// page, a phone in landscape) scrolls instead, as wide as a phone's screen.
+    static let minimumWholeWidth: CGFloat = 200
+    static let scrollingWidth: CGFloat = 360
+
+    /// Points per board unit.
+    let scale: CGFloat
+    /// The boards' place in the view, before any scrolling.
+    let frame: CGRect
+    /// The divider's handle: the middle of what shows of the boards.
+    let handleY: CGFloat
+
+    /// - Parameter boards: the larger width and height of the two boards.
+    init(boards: CGSize, in view: CGSize) {
+        let available = CGSize(width: max(1, view.width - Self.inset * 2),
+                               height: max(1, view.height - Self.inset * 2))
+        var width = available.width
+        let isWide = WideLayout.isWide(view.width)
+        if isWide, boards.width > 0, boards.height > 0 {
+            let whole = available.height * boards.width / boards.height
+            width = min(width, whole >= Self.minimumWholeWidth ? whole : Self.scrollingWidth)
+        }
+        scale = boards.width > 0 ? width / boards.width : 1
+        let height = boards.height * scale
+        let top = isWide ? max(0, available.height - height) / 2 : 0
+        frame = CGRect(x: (view.width - width) / 2, y: Self.inset + top, width: width, height: height)
+        handleY = frame.minY + min(height, available.height) / 2
+    }
+}
+
 /// A board of a version beside the board now: both drawn to one scale from their top-left
 /// corner, the version left of a divider and the board now right of it. Drag the handle
 /// (or tap the board) to move it. A board deleted or added since shows alone.
@@ -329,8 +364,6 @@ struct VersionCompareView: View {
     /// The changed pixels marked (``VersionCompareMode/differences``), drawn once asked for.
     @State private var differences: CGImage?
     @State private var differencesFailed = false
-
-    private let inset: CGFloat = 16
 
     private var comparesBoth: Bool { before != nil && after != nil }
 
@@ -410,11 +443,10 @@ struct VersionCompareView: View {
     }
 
     private func comparison(in size: CGSize) -> some View {
-        let width = max(1, size.width - inset * 2)
         let units = CGSize(width: max(before?.selrect.width ?? 0, after?.selrect.width ?? 0),
                            height: max(before?.selrect.height ?? 0, after?.selrect.height ?? 0))
-        let scale = units.width > 0 ? width / units.width : 1
-        let height = units.height * scale
+        let layout = VersionCompareLayout(boards: units, in: size)
+        let (scale, width, height) = (layout.scale, layout.frame.width, layout.frame.height)
         let divider = comparesBoth ? split * width : (before != nil ? width : 0)
         let slides = comparesBoth && mode == .divider
         return ScrollView {
@@ -460,7 +492,9 @@ struct VersionCompareView: View {
                 guard slides else { return }
                 withAnimation(.easeOut(duration: 0.2)) { split = min(1, max(0, location.x / width)) }
             }
-            .padding(inset)
+            .padding(.top, layout.frame.minY)
+            .padding(.bottom, VersionCompareLayout.inset)
+            .frame(maxWidth: .infinity)
         }
         .overlay(alignment: .top) {
             if comparesBoth && mode != .differences {
@@ -469,17 +503,19 @@ struct VersionCompareView: View {
                     Spacer()
                     pill("Current version")
                 }
-                .padding(.horizontal, inset + 8)
-                .padding(.top, 8)
+                .padding(.horizontal, 8)
+                // Over a narrow board they reach past its edges rather than wrap.
+                .frame(width: max(width, 280))
+                .padding(.top, layout.frame.minY - 8)
                 .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .topLeading) {
             if slides {
                 handle
-                    .position(x: inset + divider, y: size.height / 2)
+                    .position(x: layout.frame.minX + divider, y: layout.handleY)
                     .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("compare")).onChanged { value in
-                        split = min(1, max(0, (value.location.x - inset) / width))
+                        split = min(1, max(0, (value.location.x - layout.frame.minX) / width))
                     })
             }
         }
