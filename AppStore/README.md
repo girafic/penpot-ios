@@ -89,7 +89,9 @@ App Store Connect wants two iPhone sizes, 3–10 screenshots each per language:
   the demo account and the same file: the canvas with the page sidebar and the comments
   list, a board between its boards and comments sidebars, Inspect with the layers and the
   distance between two layers, the contrast check in dark mode, the player with its boards
-  panel, the dashboard sidebar, the assets, the search. Turn off windowed apps first
+  panel, the dashboard sidebar, the assets, the search, a version beside the board now, the
+  file's boards. The last two and the assets were taken a day later, their status bar's date
+  set to the others'. Turn off windowed apps first
   (Settings → Multitasking & Gestures → Full Screen Apps), or iPadOS 26 draws the window's
   resize handle in the corner. The iPad status bar shows the date in the simulator's own
   language: switch it (`xcrun simctl spawn <device> defaults write -g AppleLanguages -array
