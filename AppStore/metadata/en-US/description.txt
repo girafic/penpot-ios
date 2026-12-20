@@ -8,13 +8,15 @@ SEE YOUR DESIGNS
 • Search a file: its pages, boards and components, and every text and layer name in it.
 • Changes your team makes in Penpot appear within seconds, and you see who else has the file open.
 • Files you opened before load instantly, even large design systems.
+• Find files and boards in iOS search, use them in Shortcuts, and go on at your Mac with Handoff.
 • Make files available offline: their boards, canvas, Inspect, prototype and assets then open without a connection.
 
 INSPECT
-• Tap any layer to see its size, position and distances, as in Penpot's view mode.
-• See its fills, strokes, shadows, blur and typography, and its CSS. Every value copies with a tap.
+• Tap any layer to see its size, position and distances, to another layer too.
+• See its fills, strokes, shadows and typography with the design tokens applied, the contrast of texts after WCAG, and its CSS, HTML and SVG. Every value copies with a tap.
+• Export a single layer, and show layout grids and guides.
 • The layer list shows how the board is built, groups and components included.
-• Browse a file's components, colors, typographies and design tokens, resolved for the active themes.
+• Browse a file's components, colors, typographies and design tokens, in any of its themes.
 
 PLAY AND PRESENT
 • Prototypes play right in the app, full screen or within the safe area, with Penpot's transitions and overlays.
@@ -26,13 +28,14 @@ REVIEW AND COMMENT
 • Reply, resolve, and start a new thread by tapping where it belongs.
 • Mention teammates with @ and filter threads.
 • An inbox collects unread comments from all your teams.
+• Comments written without a connection are sent once you are online again.
 
 WORK WITH YOUR TEAM
 • Open Penpot links from Mail, Messages or Safari: share one to Viewer, and the app opens the board, comment or prototype it points to, with the right account. Share links play even without an account.
 • Add several accounts, on design.penpot.app or your own server, and switch between them.
 • Invite members and manage their roles.
 • Create and revoke share links.
-• Browse the version history and restore earlier versions.
+• Open earlier versions, compare them with the file now and restore them.
 • Manage files, projects, shared libraries and fonts, and bring back deleted files.
 • Export boards, one or several at once, as PNG, JPEG, WebP, SVG or PDF, and download or import .penpot files.
 

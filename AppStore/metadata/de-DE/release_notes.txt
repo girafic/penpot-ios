@@ -1,12 +1,27 @@
-Frühere Versionen einer Datei und weitere Verbesserungen aus Ihrem Feedback.
+Spezifikation mit Design-Tokens, Kommentare ohne Verbindung und vieles mehr.
 
-• Versionen: Öffnen Sie eine frühere Version einer Datei. Ihre Zeichenflächen sind markiert, wo sie seitdem geändert oder gelöscht wurden, und die seitdem hinzugefügten stehen darunter. Tippen Sie auf eine Zeichenfläche, um sie mit dem heutigen Stand zu vergleichen: Ziehen Sie den Trenner zwischen beiden. Von dort lässt sich die Version wiederherstellen, wie in Penpot.
-• Prototypen: Die Flows einer Seite haben ein eigenes Menü unten rechts im Player, das den laufenden Flow zeigt.
-• Prototypen: Penpots Menü „Interaktionen“. Zeigen Sie, was sich antippen lässt, immer, nach einem Tippen auf eine leere Stelle oder nie.
-• Prototypen: Zeichenflächen, die in Penpot nicht im Ansichtsmodus angezeigt werden, bleiben verborgen, wie in Penpot. Links darauf führen zur ersten angezeigten Zeichenfläche.
-• Bei einem Link auf eine Datei, auf die Sie keinen Zugriff haben, können Sie Zugang anfordern, wie in Penpot.
-• Passwortfelder haben ein Auge, das zeigt, was Sie eingegeben haben.
-• Ein falsches Passwort wird jetzt verständlich gemeldet.
-• Live-Canvas: Ist eine Seite zu groß dafür, führt die Meldung direkt zurück zur Zeichenfläche oder Seite.
-• Sehr hohe Zeichenflächen werden vollständig und nicht mehr gestreckt gezeigt.
-• Lange Seitennamen laufen nicht mehr unter die Knöpfe oben.
+SPEZIFIKATION
+• Stile: Jeder Wert zeigt den Design-Token, der auf ihm liegt, und was daraus wird, wie in Penpot.
+• Kontrast: Bei Texten sehen Sie das Kontrastverhältnis zum Hintergrund und ob es WCAG AA und AAA erfüllt.
+• Abstände: Wählen Sie eine Ebene und halten Sie eine andere gedrückt, um den Abstand zwischen beiden zu messen.
+• Code: neben CSS jetzt auch HTML und SVG. „Copy all code“ kopiert alles zusammen.
+• Exportieren Sie einzelne Ebenen, auch mit den Voreinstellungen aus Penpot, und lesen Sie die Anmerkungen zu Komponenten.
+
+ANSEHEN UND VERGLEICHEN
+• Versionen: Legen Sie die frühere und die aktuelle Zeichenfläche übereinander, oder lassen Sie die Unterschiede markieren.
+• Design-Tokens: Schalten Sie Themes um, zum Beispiel auf Dunkel, ohne die Datei zu ändern.
+• Blenden Sie Layout-Raster und Hilfslinien ein.
+• Auf der Seite sehen Sie die Mauszeiger der anderen, wie in Penpot.
+• Aufzählungen in Texten werden gezeichnet.
+
+KOMMENTARE
+• Kommentare, die Sie ohne Verbindung schreiben, werden gesendet, sobald Sie wieder online sind.
+
+IHR IPHONE
+• Dateien und Zeichenflächen erscheinen in der iOS-Suche. Mit Kurzbefehlen öffnen Sie Dateien und exportieren Zeichenflächen.
+• Handoff: Was Sie auf dem iPhone ansehen, öffnen Sie auf dem Mac im Browser.
+
+BEHOBEN
+• „Ebenfalls in dieser Datei“ zeigt nicht mehr Sie selbst, und andere sehen Sie dort nicht mehr, nachdem Sie die Datei geschlossen haben.
+• Geschlossene Dateien geben ihren Speicher frei.
+• Eine Zeichenfläche lässt sich nicht mehr aus dem Bild schieben.

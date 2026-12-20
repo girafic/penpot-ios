@@ -1,12 +1,27 @@
-Earlier versions of a file, and more from your feedback.
+Inspect with design tokens, comments without a connection, and much more.
 
-• Versions: open an earlier version of a file. Its boards are marked where they changed or were deleted since, and the boards added since are listed below them. Tap a board to compare it with the file now: drag the divider between the two. Restore the version from there, as in Penpot.
-• Prototypes: the flows of a page have their own menu at the bottom right of the player, showing the flow that is playing.
-• Prototypes: Penpot's Interactions menu. Show what can be tapped always, after a tap on an empty spot, or never.
-• Prototypes: boards hidden in Penpot's view mode stay hidden, as in Penpot. Links to them lead to the first board shown.
-• A link to a file you have no access to lets you request access, as in Penpot.
-• Password fields have an eye that shows what you typed.
-• A wrong password is now reported in plain words.
-• Live canvas: where a page is too large for it, the message leads you straight back to the board or page.
-• Very tall boards are drawn whole and no longer stretched.
-• Long page names no longer run under the buttons at the top.
+INSPECT
+• Styles: every value shows the design token applied to it and what it resolves to, as in Penpot.
+• Contrast: for texts, see the contrast ratio with their background and whether it passes WCAG AA and AAA.
+• Distances: select a layer, then touch and hold another one to measure between the two.
+• Code: HTML and SVG beside the CSS. “Copy all code” copies everything together.
+• Export single layers, with their presets from Penpot too, and read the annotations of components.
+
+VIEW AND COMPARE
+• Versions: lay the earlier board and the board now over each other, or have the differences marked.
+• Design tokens: switch themes, to dark for example, without changing the file.
+• Show layout grids and guides.
+• On a page, see the others' pointers, as in Penpot.
+• Bullet lists in texts are drawn.
+
+COMMENTS
+• Comments you write without a connection are sent as soon as you are online again.
+
+YOUR IPHONE
+• Files and boards appear in iOS search. With Shortcuts, open files and export boards.
+• Handoff: open what you are viewing on your iPhone in the browser on your Mac.
+
+FIXED
+• “Also in this file” no longer shows you yourself, and others no longer see you there after you closed the file.
+• Closed files free their memory.
+• A board can no longer be dragged out of view.

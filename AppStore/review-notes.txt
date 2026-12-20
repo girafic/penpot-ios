@@ -12,6 +12,7 @@ WHAT TO TRY
 6. Settings opens from the profile picture at the top left of the Dashboard.
 7. New in 1.3: touch and hold the file and choose "Make Available Offline". Once the ring on its thumbnail is full, the file opens in airplane mode too, from Dashboard > Offline: its boards, page canvas, Inspect and prototype.
 8. New in 1.4: in the file, the clock button at the top lists its versions. Tap one to preview it: boards changed or deleted since are marked, and a tap on a board compares it with the file now (drag the divider). Please leave "Restore" alone, as it would change the demo file.
+9. New in 1.5: in Inspect, tap a text to see its design tokens and contrast, then touch and hold another layer to measure the distance.
 
 ACCOUNT CREATION AND DELETION
 "Create account" on the login screen signs up in the app. On design.penpot.app, Penpot protects sign-up with a browser check, so the app opens Penpot's sign-up page in the browser instead. Accounts can be deleted in the app: Settings > Profile > Delete Account.
