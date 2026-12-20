@@ -486,11 +486,21 @@ final class PrototypeStageView: UIView {
     /// The previous or next board of the viewer's list, as Penpot's buttons and arrow keys
     /// go: at once, no transition (a swipe pushes), overlays closed, and remembered for
     /// going back.
-    private func step(by offset: Int, transition: PrototypeTransition = .instant) {
+    func step(by offset: Int, transition: PrototypeTransition = .instant) {
         guard let model, let current, let index = model.viewerBoards.firstIndex(of: current.boardID),
               model.viewerBoards.indices.contains(index + offset) else { return }
         show(model.viewerBoards[index + offset], transition: transition, preserveScroll: false, remember: true)
     }
+
+    /// The keyboard's zoom, around the middle of the board on screen.
+    func zoom(by factor: CGFloat) {
+        guard let current else { return }
+        let scale = min(max(current.zoomScale * factor, current.minimumZoomScale), current.maximumZoomScale)
+        current.setZoomScale(scale, animated: true)
+    }
+
+    /// The board on screen back at a zoom style.
+    func zoom(to style: PrototypeZoom) { current?.apply(style, animated: true) }
 
     /// A board picked from the page's boards: as the pagination goes.
     func go(to boardID: String) {

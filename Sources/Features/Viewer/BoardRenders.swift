@@ -156,6 +156,28 @@ struct BoardRenders: Sendable {
         return image
     }
 
+    /// A render as a PDF file.
+    static func data(of document: CGPDFDocument) -> Data? {
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: nil, nil) else { return nil }
+        let isComplete = append(document, to: context)
+        context.closePDF()
+        return isComplete ? data as Data : nil
+    }
+
+    /// A render as a picture at twice its size, smaller where that gets too big.
+    static func image(of document: CGPDFDocument) async -> UIImage? {
+        let board = document.boardSize
+        return await rasterize(document, pixels: max(board.width, board.height) * pictureScale(for: board))
+    }
+
+    /// 2x, as Penpot's own preset for a sharp picture, up to 40 megapixels.
+    static func pictureScale(for size: CGSize) -> Double {
+        guard size.width > 0, size.height > 0 else { return 1 }
+        return min(2, (40_000_000 / (size.width * size.height)).squareRoot())
+    }
+
     /// Draws a render (all its pages, ``CGPDFDocument/drawBoard(in:rect:)``) into a bitmap
     /// whose long side is `pixels`.
     private static func rasterize(_ document: CGPDFDocument,

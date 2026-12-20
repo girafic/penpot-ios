@@ -64,6 +64,10 @@ struct TeamsView: View {
             hasWindowControls = WideLayout.hasWindowControls
         }
         .task { await load() }
+        // Penpot's dashboard shortcuts, as long as no file is open beside the sidebar.
+        .penpotShortcuts(isActive: usesSidebar && appState.openFiles.isEmpty && appState.sharedLink == nil && !showsOpenLink
+                            && !showingCreateTeam && teamToRename == nil,
+                         [.search: { pick(.search) }, .drafts: { pick(.drafts) }, .libraries: { pick(.libraries) }])
         // The sidebar's team: its projects and counts.
         .task(id: usesSidebar ? sidebarTeam?.id : nil) {
             guard usesSidebar, let team = sidebarTeam, sidebarOverview?.team.id != team.id else { return }

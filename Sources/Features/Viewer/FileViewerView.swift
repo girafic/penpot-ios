@@ -63,6 +63,9 @@ struct FileViewerView: View {
     @State private var actionError: String?
     /// The search over the file's pages, boards, components, texts and layers.
     @State private var search = FileSearchModel()
+    @State private var showsSearch = false
+    /// No board is pushed over the grid.
+    @State private var isOnTop = true
 
     private let columns = [GridItem(.adaptive(minimum: 160), spacing: 16)]
 
@@ -80,8 +83,10 @@ struct FileViewerView: View {
             .navigationBarTitleDisplayMode(.inline)
             // While picking boards, only Cancel leaves: no way back mid-selection.
             .navigationBarBackButtonHidden(selectedBoards != nil)
-            .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .automatic),
+            .searchable(text: $search.query, isPresented: $showsSearch,
+                        placement: .navigationBarDrawer(displayMode: .automatic),
                         prompt: Text("Search…"))
+            .penpotShortcuts(isActive: !isCovered, shortcuts)
             .toolbar {
                 if selectedBoards != nil {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -103,8 +108,14 @@ struct FileViewerView: View {
             // Not a `.task`: that ends when a board is pushed over the file.
             .onAppear {
                 if let client = appState.client { live.start(client: client) }
+                isOnTop = true
+                appState.openFiles.insert(ObjectIdentifier(live))
             }
-            .onRemoval { live.stop() }
+            .onDisappear { isOnTop = false }
+            .onRemoval {
+                live.stop()
+                appState.openFiles.remove(ObjectIdentifier(live))
+            }
             // Pages added, renamed or deleted, a version restored, a connection lost: the
             // outline again (revalidated, so cheap when nothing changed).
             .onChange(of: live.reloadCount) { Task { await load() } }
@@ -175,6 +186,20 @@ struct FileViewerView: View {
             } message: {
                 Text(actionError ?? "")
             }
+    }
+
+    /// A board, a sheet or another screen is over the grid: the keyboard is theirs.
+    private var isCovered: Bool {
+        !isOnTop || canvasPage != nil || nativeCanvasPage != nil || viewModePage != nil || linkedThread != nil
+            || showShareLinks || showVersions || showFileInfo || showsExportBoards || exportBoardTarget != nil
+            || exportedDocument != nil || actionError != nil
+    }
+
+    private var shortcuts: [PenpotShortcut: () -> Void] {
+        if selectedBoards != nil {
+            return [.cancel: { withAnimation { selectedBoards = nil } }]
+        }
+        return [.search: { showsSearch = true }]
     }
 
     @ToolbarContentBuilder
@@ -385,6 +410,7 @@ struct FileViewerView: View {
                 boardCard(board, baseURL: baseURL)
             }
             .buttonStyle(.plain)
+            .draggableBoard(board) { renders(of: board) }
             .contextMenu {
                 Button { exportBoardTarget = board } label: {
                     AppIcon.download.label("Export board…")
@@ -433,6 +459,12 @@ struct FileViewerView: View {
                 await search.run(pages: shownPages, components: assets?.components ?? [],
                                  live: live.searchEntries)
             }
+    }
+
+    private func renders(of board: Board) -> BoardRenders? {
+        guard let client = appState.client else { return nil }
+        return BoardRenders(client: client, fileID: file.id, revision: live.revision(of: board.id) ?? revision,
+                            profileID: appState.profile?.id ?? UUID().uuidString.lowercased(), teamID: teamID)
     }
 
     /// A board in the grid. One that changed live is drawn here: Penpot's thumbnail shows

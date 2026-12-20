@@ -1,3 +1,4 @@
+import GameController
 import SwiftUI
 
 /// The app's Settings hub, mirroring the sections of Penpot's web account settings
@@ -6,6 +7,8 @@ import SwiftUI
 /// Pushed from the profile avatar in ``TeamsView``'s toolbar.
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+
+    @State private var offersShortcuts = KeyboardShortcutsView.isOffered
 
     var body: some View {
         ScrollView {
@@ -59,6 +62,15 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         PenpotCardDivider()
+                        if offersShortcuts {
+                            NavigationLink {
+                                KeyboardShortcutsView()
+                            } label: {
+                                PenpotCardRow { AppIcon.keyboard.label("Keyboard shortcuts") }
+                            }
+                            .buttonStyle(.plain)
+                            PenpotCardDivider()
+                        }
                         NavigationLink {
                             AboutView()
                         } label: {
@@ -89,6 +101,9 @@ struct SettingsView: View {
         }
         .penpotPageBackground()
         .navigationTitle("Settings")
+        .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in
+            offersShortcuts = KeyboardShortcutsView.isOffered
+        }
         .navigationBarTitleDisplayMode(.inline)
     }
 

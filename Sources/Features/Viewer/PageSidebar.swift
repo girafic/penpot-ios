@@ -7,6 +7,8 @@ struct PageSidebar: View {
     let pages: [CanvasPage]
     @Binding var pageID: String
     let boards: [Board]
+    /// Draws a board dragged into another app.
+    let renders: @MainActor () -> BoardRenders?
     let onBoard: (Board) -> Void
 
     /// Penpot's rows are 32 px with 12 px text; a finger gets a little more.
@@ -28,6 +30,7 @@ struct PageSidebar: View {
                         row(board.name, icon: board.titleIcon == .component ? .component : .board, isSelected: false) {
                             onBoard(board)
                         }
+                        .draggableBoard(board, renders: renders)
                     }
                 }
             }

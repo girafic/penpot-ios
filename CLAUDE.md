@@ -182,6 +182,7 @@ Every screen is built from `Sources/Common`; there is no `List` or `Form` left i
 | `PenpotMenuChoices` / `PenpotMenuCheckLabel` | single choices and toggles inside a `Menu` |
 | `.toggleStyle(.penpot)` | every `Toggle`: Penpot's 30×18 switch (×1.2), not iOS 26's 63×28 one |
 | `.navigationChromeFollowsAppearance()` | a page or page state with no scroll view (see the traps below) |
+| `.penpotShortcuts(isActive:_:)` | what keyboard shortcuts do on a screen; never SwiftUI's `keyboardShortcut` |
 | `.penpotRefreshable { }` | pull to refresh; never SwiftUI's `refreshable` (see the traps below) |
 | `.accountSubtitle()` | a dashboard or team screen: the active account under the title |
 | `.penpotReadableWidth(.auth/.form/.list/.table)` | a screen's column of cards or fields, centred on wide screens: Penpot's 412 (sign-in; `EmptyStateView` and `ErrorStateView` too), 500 (settings forms, tabs and bottom bars), 712 (lists), 1000 (team tables); grids of files stay wide |
@@ -611,6 +612,23 @@ with equal evidence:
   page's `guides`, older files' `options.guides`; a board's own within it, the page's
   across the board; `#FF3277` at 70 % or the guide's `color`), one screen pixel wide at
   any zoom. Loads the page data like Inspect.
+- **Keyboard, mouse and dragging** (an iPad, or an iPhone with a keyboard).
+  `PenpotShortcut` holds Penpot's own shortcuts (viewer, dashboard, the workspace's for
+  looking; ⌘+ ⌘- ⌘0 and ⌘. besides) and Settings lists them; a screen says what they do
+  with `.penpotShortcuts(isActive:_:)`, not active while a sheet or another screen covers
+  it. An invisible view takes the keys as the first responder (`ShortcutCatcherView`, key
+  commands, "G" then a second key within a second); while a text field has the keyboard
+  (`TextEditing`) it gives them up. Beside an open file the dashboard leaves them to the
+  file (`AppState.openFiles`). Commands with modifiers come first: on a German keyboard ⇧0
+  types "=". A pointer over the board in Inspect measures like Penpot's hover; a mouse
+  wheel or two fingers on a trackpad pan the board detail, with ⌘ or ⌃ they zoom around the
+  pointer (`ScrollPan`; the canvas and the player are scroll views). Its recognizer checks
+  where the pointer is in `gestureRecognizerShouldBegin`: in `shouldReceive` the location
+  is still the last one's. Boards drag into other apps from the grid, the board column and
+  the page sidebar (`BoardDrag`: PNG at 2x first, then PDF, drawn from the lift on).
+  To try it on a Simulator, a throwaway UI test outside the repo works (`typeKey`,
+  `scroll(byDeltaX:deltaY:)`): the first key after a launch gets lost, Esc and `hover()`
+  send nothing (a scroll by 1 does show the pointer), a scroll carries no ⌘.
 - **Comments written without a connection wait** (`CommentOutbox`, the app's own;
   Penpot's web app loses them): a new thread or a reply that fails for want of a
   connection (or is written offline) is kept in Application Support
@@ -929,7 +947,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 357 tests across 32 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 367 tests across 33 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
@@ -939,7 +957,7 @@ PDFs, the file's search index, files kept offline, a version against the file no
 Inspect's distances between two shapes, its exports, its Styles tab (shorthands against
 Penpot's own) and its HTML (against Penpot's own output) and SVG, tokens under another
 theme, Handoff's links, the files and boards for iOS search, the contrast check, layout
-grids and guides, a version's differences, comments waiting for a connection, and a
-WebKit SVG→PDF probe). No UI
+grids and guides, a version's differences, comments waiting for a connection, keyboard
+shortcuts, a dragged board's picture and PDF, and a WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

@@ -23,6 +23,8 @@ enum AppIcon {
          shown, hide,
          // Remove a row (Inspect's exports), beside `add`.
          remove,
+         // Settings: the keyboard shortcuts.
+         keyboard,
          // A board's layout grids and the page's guides ("Show guides").
          layoutGuides,
          // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
@@ -80,6 +82,7 @@ enum AppIcon {
         case .hide:         "ic-hide"
         case .remove:       "ic-remove"
         case .layoutGuides: "ic-grid"
+        case .keyboard:     "ic-keyboard"          // penpot-icons-extra
         // penpot-icons-extra
         case .notifications: "ic-bell"
         case .key:          "ic-key"

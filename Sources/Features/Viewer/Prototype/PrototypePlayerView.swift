@@ -110,12 +110,52 @@ struct PrototypePlayerView: View {
 
     var body: some View {
         playerBody
+            .penpotShortcuts(isActive: !isCovered, shortcuts)
             // Handoff: the board playing in Penpot's view mode on the Mac; a share link's
             // player hands over the link itself (``SharedLinkView``).
             .handoff(shareLinkClient == nil
                      ? Handoff.viewModeURL(server: appState.client?.baseURL, fileID: fileID,
                                            pageID: selectedPageID, boardID: currentBoardID)
                      : nil, title: title)
+    }
+
+    /// A sheet or another screen is over this one: the keyboard is theirs.
+    private var isCovered: Bool {
+        showsViewMode || showsThreadList || selectedThread != nil || newComment != nil || commentError != nil
+    }
+
+    /// Penpot's view mode shortcuts.
+    private var shortcuts: [PenpotShortcut: () -> Void] {
+        var actions: [PenpotShortcut: () -> Void] = [
+            .zoomIn: { stage.view?.zoom(by: PenpotShortcut.zoomStep) },
+            .zoomOut: { stage.view?.zoom(by: 1 / PenpotShortcut.zoomStep) },
+            .resetZoom: { setZoom(.actual) },
+            .zoomStyle: { setZoom(zoom == .fit ? .fill : .fit) },
+            .fullScreen: { if isFullScreen { withAnimation { isFullScreen = false } } else { enterFullScreen(safeArea: false) } },
+            .previousBoard: { stage.view?.step(by: -1) },
+            .nextBoard: { stage.view?.step(by: 1) },
+            // Penpot's interactions section: out of the comments again.
+            .play: { withAnimation { isCommenting = false } },
+            .cancel: {
+                if isFullScreen {
+                    withAnimation { isFullScreen = false }
+                } else if isCommenting {
+                    withAnimation { isCommenting = false }
+                } else {
+                    dismiss()
+                }
+            },
+        ]
+        if !isShareLink, !isFullScreen {
+            actions[.comments] = { withAnimation { isCommenting = true } }
+        }
+        return actions
+    }
+
+    /// Also where the style is the chosen one already, but the board was zoomed since.
+    private func setZoom(_ style: PrototypeZoom) {
+        zoom = style
+        stage.view?.zoom(to: style)
     }
 
     private var playerBody: some View {

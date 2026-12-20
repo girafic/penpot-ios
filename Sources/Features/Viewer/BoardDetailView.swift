@@ -48,6 +48,8 @@ struct BoardDetailView: View {
     @State private var measureTargetID: String?
     @State private var inspectTouch: InspectTouch?
     @State private var showMeasureHint = false
+    /// A mouse or trackpad pointer is over the board: it measures by hovering.
+    @State private var hasPointer = false
     /// How often the measuring hint showed; it stops after three, or once someone measured.
     @AppStorage("inspect.measureHints") private var measureHints = 0
     /// Penpot's "Show guides": the boards' layout grids and the page's guides.
@@ -173,10 +175,60 @@ struct BoardDetailView: View {
 
     var body: some View {
         boardBody
+            .penpotShortcuts(isActive: !isCovered, shortcuts)
             // Handoff: the board, selected in Penpot's editor on the Mac.
             .handoff(Handoff.workspaceURL(server: baseURL, fileID: fileID, teamID: teamID, pageID: current.pageID,
                                           boardID: current.id), title: current.name)
     }
+
+    /// A sheet or another screen is over this one: the keyboard is theirs.
+    private var isCovered: Bool {
+        showCanvas || showViewMode || showThreadList || selectedThread != nil || pendingSelection != nil
+            || newCommentPosition != nil || moveError != nil
+    }
+
+    /// Penpot's view mode shortcuts.
+    private var shortcuts: [PenpotShortcut: () -> Void] {
+        var actions: [PenpotShortcut: () -> Void] = [
+            .zoomIn: { withAnimation(.easeOut(duration: 0.15)) { zoom(by: PenpotShortcut.zoomStep) } },
+            .zoomOut: { withAnimation(.easeOut(duration: 0.15)) { zoom(by: 1 / PenpotShortcut.zoomStep) } },
+            .resetZoom: { withAnimation(.easeOut(duration: 0.15)) { zoom(by: 0) } },
+            .play: { showViewMode = true },
+            .inspect: { withAnimation { toggleInspecting() } },
+            .comments: { if isWide { toggleCommentsList() } else { showThreadList = true } },
+            .guides: { showsGuides.toggle() },
+        ]
+        if pageBoards.count > 1 {
+            actions[.previousBoard] = { step(by: -1) }
+            actions[.nextBoard] = { step(by: 1) }
+        }
+        if addMode {
+            actions[.cancel] = { withAnimation { addMode = false } }
+        } else if inspecting {
+            actions[.cancel] = { withAnimation { inspecting = false } }
+        }
+        return actions
+    }
+
+    /// The page's board before or after this one.
+    private func step(by offset: Int) {
+        guard let index = pageBoards.firstIndex(where: { $0.id == current.id }),
+              pageBoards.indices.contains(index + offset) else { return }
+        show(pageBoards[index + offset])
+    }
+
+    /// Zooms between the fitted board and its largest, around a point given from the middle
+    /// of the view, which keeps its place.
+    private func zoom(by factor: CGFloat, around anchor: CGSize = .zero) {
+        let target = min(max(scale * factor, 1), Self.maximumScale)
+        offset = CGSize(width: anchor.width + (offset.width - anchor.width) * target / scale,
+                        height: anchor.height + (offset.height - anchor.height) * target / scale)
+        scale = target
+        lastScale = target
+        offset = clamped(offset)
+    }
+
+    private static let maximumScale: CGFloat = 6
 
     @ViewBuilder
     private var boardBody: some View {
@@ -390,6 +442,10 @@ struct BoardDetailView: View {
             let fitted = PinMath.fittedSize(selrect: current.selrect, in: geo.size)
             ZStack {
                 Color(.systemGroupedBackground).ignoresSafeArea()
+                    .background(ScrollPan { distance in
+                        offset = clamped(CGSize(width: offset.width + distance.width,
+                                                height: offset.height + distance.height))
+                    } onZoom: { zoom(by: $0, around: $1) })
                 boardLayer(fitted: fitted)
                     .scaleEffect(scale)
                     .offset(offset)
@@ -506,6 +562,7 @@ struct BoardDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+                        .draggableBoard(live?.board(item.id) ?? item) { renders(of: item) }
                         .id(item.id)
                     }
                 }
@@ -619,6 +676,26 @@ struct BoardDetailView: View {
         .coordinateSpace(name: Self.boardSpace)
         .gesture(placeCommentGesture(fitted: fitted), including: addMode ? .all : .subviews)
         .gesture(inspectGesture(fitted: fitted), including: inspecting ? .all : .subviews)
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active(let location): hover(at: location, fitted: fitted)
+            case .ended: hover(at: nil, fitted: fitted)
+            }
+        }
+    }
+
+    /// A pointer does what it does in Penpot: it measures from the selection to the shape
+    /// it is over, and to the board again once it is gone.
+    private func hover(at location: CGPoint?, fitted: CGSize) {
+        guard inspecting, inspectTouch == nil else { return }
+        guard let location else {
+            hasPointer = false
+            measureTargetID = nil
+            return
+        }
+        hasPointer = true
+        if showMeasureHint { withAnimation { showMeasureHint = false } }
+        measure(at: location, fitted: fitted, byTouch: false)
     }
 
     /// Inspect: a tap picks the innermost shape under it (``InspectBoard/shape(at:)``), as a
@@ -664,12 +741,14 @@ struct BoardDetailView: View {
 
     /// Measures against the shape at `location`; the selection itself or the board measure
     /// against the board, as without a hovered shape.
-    private func measure(at location: CGPoint, fitted: CGSize) {
+    private func measure(at location: CGPoint, fitted: CGSize, byTouch: Bool = true) {
         guard let inspectBoard, let point = canvasPoint(location, fitted: fitted) else { return }
         let picked = inspectBoard.shape(at: point)
         let target = picked == inspectSelection || picked == current.id ? nil : picked
         guard target != measureTargetID else { return }
         measureTargetID = target
+        // A pointer needs no hint, and no tap under a finger that isn't there.
+        guard byTouch else { return }
         if target != nil {
             measureHints = Self.measureHintLimit
             withAnimation { showMeasureHint = false }
@@ -689,7 +768,7 @@ struct BoardDetailView: View {
 
     /// Says how to measure when a layer is picked, the first three times, until someone did.
     private func offerMeasureHint() {
-        guard measureHints < Self.measureHintLimit, !showMeasureHint, !addMode, !showMoveHint else { return }
+        guard measureHints < Self.measureHintLimit, !showMeasureHint, !addMode, !showMoveHint, !hasPointer else { return }
         measureHints += 1
         withAnimation { showMeasureHint = true }
         Task {
@@ -778,7 +857,7 @@ struct BoardDetailView: View {
     private var zoomAndPan: some Gesture {
         let magnify = MagnifyGesture()
             .onChanged { value in
-                scale = min(max(lastScale * value.magnification, 1), 6)
+                scale = min(max(lastScale * value.magnification, 1), Self.maximumScale)
                 offset = clamped(offset)
             }
             .onEnded { _ in lastScale = scale }
@@ -840,6 +919,12 @@ struct BoardDetailView: View {
             guard !Task.isCancelled else { return }
             if case PenpotError.unauthorized = error { appState.logout() }
         }
+    }
+
+    private func renders(of board: Board) -> BoardRenders? {
+        guard let client = appState.client else { return nil }
+        return BoardRenders(client: client, fileID: fileID, revision: live?.revision(of: board.id) ?? revision,
+                            profileID: appState.profile?.id ?? UUID().uuidString.lowercased(), teamID: teamID)
     }
 
     /// Fetches the board's vector PDF through the shared exporter queue (cached per file

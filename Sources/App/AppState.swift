@@ -27,6 +27,8 @@ final class AppState {
     private(set) var accountID: String?
     /// Every account the app knows, signed in or not, in the order they were added.
     private(set) var accounts: [StoredAccount] = []
+    /// The files open, by their ``LiveFile``: the dashboard beside one leaves it the keyboard.
+    var openFiles: Set<ObjectIdentifier> = []
 
     /// The app's state, for what Shortcuts runs in the app (``OpenFileIntent``).
     private(set) static weak var current: AppState?

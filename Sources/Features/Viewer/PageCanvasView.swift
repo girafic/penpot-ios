@@ -81,6 +81,7 @@ struct PageCanvasView: View {
     @State private var addMode = false
     @State private var showsThreadList = false
     @State private var focus: CanvasFocus?
+    @State private var canvasHandle = PageCanvasHandle()
     @State private var showsMoveHint = false
     @State private var moveError: String?
     /// In-flight thread reload; cancelled when a pin move lands so its older snapshot
@@ -133,9 +134,40 @@ struct PageCanvasView: View {
 
     var body: some View {
         canvasBody
+            .penpotShortcuts(isActive: !isCovered, shortcuts)
             // Handoff: the page in Penpot's editor on the Mac.
             .handoff(Handoff.workspaceURL(server: appState.client?.baseURL, fileID: fileID, teamID: teamID,
                                           pageID: page.id), title: page.name)
+    }
+
+    /// A sheet or another screen is over this one: the keyboard is theirs.
+    private var isCovered: Bool {
+        showsPlayer || showsLiveCanvas || showsThreadList || selectedThread != nil || newComment != nil
+            || moveError != nil
+    }
+
+    /// Penpot's workspace shortcuts, those for looking.
+    private var shortcuts: [PenpotShortcut: () -> Void] {
+        [.zoomIn: { canvasHandle.view?.zoom(by: PenpotShortcut.zoomStep) },
+         .zoomOut: { canvasHandle.view?.zoom(by: 1 / PenpotShortcut.zoomStep) },
+         .resetZoom: { canvasHandle.view?.zoomToActualSize() },
+         .fitAll: { canvasHandle.view?.zoomToFit() },
+         .play: { showsPlayer = true },
+         .comments: {
+             if WideLayout.isWide(barWidth) {
+                 withAnimation { showsCommentsList.toggle() }
+             } else {
+                 showsThreadList = true
+             }
+         },
+         .cancel: { if addMode { withAnimation { addMode = false } } else { dismiss() } }]
+    }
+
+    private func renders(with client: PenpotClient) -> BoardRenders {
+        BoardRenders(client: client, fileID: fileID, revision: revision,
+                     profileID: appState.profile?.id ?? UUID().uuidString.lowercased(),
+                     teamID: teamID, boardRevisions: liveBoardRevisions,
+                     pageRevision: live?.pageRevision(page.id))
     }
 
     /// The page's boards and islands on its canvas color, the pins over them.
@@ -144,15 +176,11 @@ struct PageCanvasView: View {
             Color(.systemGroupedBackground).ignoresSafeArea()
             if let client = appState.client {
                 PageCanvasRepresentable(
+                    handle: canvasHandle,
                     pageID: page.id,
                     boards: page.boards,
                     thumbnails: thumbnails,
-                    renders: BoardRenders(client: client, fileID: fileID, revision: revision,
-                                          profileID: appState.profile?.id
-                                            ?? UUID().uuidString.lowercased(),
-                                          teamID: teamID,
-                                          boardRevisions: liveBoardRevisions,
-                                          pageRevision: live?.pageRevision(page.id)),
+                    renders: renders(with: client),
                     liveRevision: live?.pageRevision(page.id),
                     pins: pins,
                     cursors: cursors,
@@ -194,7 +222,8 @@ struct PageCanvasView: View {
         NavigationStack {
             HStack(spacing: 0) {
                 if showsPageSidebar {
-                    PageSidebar(pages: canvasPages, pageID: $pageID, boards: page.boards) { board in
+                    PageSidebar(pages: canvasPages, pageID: $pageID, boards: page.boards,
+                                renders: { appState.client.map(renders(with:)) }) { board in
                         let rect = board.selrect
                         focus = CanvasFocus(pageID: page.id, position: Point(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2),
                                             rect: CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height))
@@ -421,7 +450,14 @@ struct CanvasFocus {
     var rect: CGRect? = nil
 }
 
+/// Lets the screen's keyboard shortcuts reach the UIKit canvas it hosts.
+@MainActor
+private final class PageCanvasHandle {
+    weak var view: PageCanvasUIView?
+}
+
 private struct PageCanvasRepresentable: UIViewRepresentable {
+    let handle: PageCanvasHandle
     let pageID: String
     let boards: [Board]
     let thumbnails: [String: String]
@@ -451,6 +487,7 @@ private struct PageCanvasRepresentable: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PageCanvasUIView, context: Context) {
+        handle.view = view
         if context.coordinator.liveRevision != liveRevision {
             context.coordinator.liveRevision = liveRevision
             view.apply(boards: boards, renders: renders)
@@ -539,6 +576,8 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         scrollView.delegate = self
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.bouncesZoom = true
+        // Names and pins end where the canvas does, not over the sidebar beside it.
+        clipsToBounds = true
         addSubview(scrollView)
         scrollView.addSubview(content)
         nameLayer.isUserInteractionEnabled = false
@@ -854,6 +893,24 @@ final class PageCanvasUIView: UIView, UIScrollViewDelegate {
         let size = CGSize(width: scrollView.bounds.width / scale, height: scrollView.bounds.height / scale)
         scrollView.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
                                    width: size.width, height: size.height), animated: true)
+    }
+
+    /// Zooms around the middle of the view.
+    func zoom(by factor: CGFloat) { zoom(to: scrollView.zoomScale * factor) }
+
+    /// A canvas unit as large as a point, Penpot's 100 %.
+    func zoomToActualSize() {
+        guard baseScale > 0 else { return }
+        zoom(to: 1 / baseScale)
+    }
+
+    /// The whole page in view.
+    func zoomToFit() { zoom(to: scrollView.minimumZoomScale) }
+
+    private func zoom(to scale: CGFloat) {
+        guard baseScale > 0 else { return }
+        hasMoved = true
+        scrollView.setZoomScale(min(max(scale, scrollView.minimumZoomScale), scrollView.maximumZoomScale), animated: true)
     }
 
     /// Fits a board (canvas units) into the view, with a little room around it.

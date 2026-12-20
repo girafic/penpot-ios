@@ -157,6 +157,15 @@ enum PenpotTheme: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The next one for Penpot's "Change theme" shortcut (`toggle-theme`).
+    var next: PenpotTheme {
+        switch self {
+        case .dark: .light
+        case .light: .system
+        case .system: .dark
+        }
+    }
+
     var label: LocalizedStringKey {
         switch self {
         case .system: "System"
