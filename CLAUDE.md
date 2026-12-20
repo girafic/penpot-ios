@@ -305,6 +305,12 @@ with equal evidence:
   in `path`, and the split view keeps its detail screens even under a new identity, so
   `NavigationProbe` pops the UIKit stack first and the pick follows a turn later (in the
   same turn the new screen's first load is cancelled, a pushed one stays blank).
+  In an iPad window smaller than the screen iPadOS puts its window buttons into the
+  sidebar's bar (`WideLayout.hasWindowControls`): no title there, and the avatar keeps its
+  distance. Sheets go through `.penpotSheetDetents`: in the middle of an iPad's window a
+  half-high one is wrong, lists take the system's size, small dialogs a `centeredHeight`.
+  iPad windows resize freely only because `UISupportedInterfaceOrientations~ipad` lists all
+  four orientations; without it iPadOS scales the app like an old full-screen one.
   Below that width, or compact, the phone's stack. Never let the
   split view collapse on its own: its compact mode only navigates from a `List`. The widths come from `trackingWidth`, so the
   safe areas count: a Pro Max in landscape has ~830 pt. Xcode 26.6 has no Duo simulator;

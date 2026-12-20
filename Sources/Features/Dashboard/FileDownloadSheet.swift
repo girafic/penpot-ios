@@ -51,7 +51,7 @@ struct FileDownloadSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .penpotSheetDetents([.medium, .large])
         .task {
             offersLinkLater = await appState.client?.fetchAuthConfig().exportLinkLaterEnabled ?? false
         }

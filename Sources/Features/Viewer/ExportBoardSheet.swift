@@ -68,7 +68,7 @@ struct ExportBoardSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .penpotSheetDetents([.medium], centeredHeight: 250)
     }
 
     private var pixelSummary: String? {

@@ -60,7 +60,7 @@ struct ShareLinksSheet: View {
                     ShareSheet(items: [shared.url])
                 }
         }
-        .presentationDetents([.medium, .large])
+        .penpotSheetDetents([.medium, .large])
         .task { await load() }
     }
 

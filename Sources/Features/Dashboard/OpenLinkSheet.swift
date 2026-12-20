@@ -61,7 +61,7 @@ struct OpenLinkSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .penpotSheetDetents([.medium, .large], centeredHeight: 360)
     }
 
     private func open() {

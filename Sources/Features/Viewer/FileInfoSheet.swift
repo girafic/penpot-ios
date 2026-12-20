@@ -38,7 +38,7 @@ struct FileInfoSheet: View {
                     if let file { OfflineToggleBar(file: file) }
                 }
         }
-        .presentationDetents([.medium, .large])
+        .penpotSheetDetents([.medium, .large])
         .task { await load() }
     }
 

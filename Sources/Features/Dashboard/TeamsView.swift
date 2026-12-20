@@ -32,6 +32,9 @@ struct TeamsView: View {
     // sidebar on the left (``DashboardSidebar``), the picked screen beside it.
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var width: CGFloat?
+    /// The app's window is smaller than the iPad's screen: iPadOS puts its close, minimize and
+    /// resize buttons into the sidebar's bar, before the avatar.
+    @State private var hasWindowControls = false
     @State private var sidebarTeamID: String?
     @State private var sidebarSection: DashboardSection = .projects
     @State private var sidebarOverview: TeamOverview?
@@ -56,7 +59,10 @@ struct TeamsView: View {
                 stackLayout
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            width = size.width
+            hasWindowControls = WideLayout.hasWindowControls
+        }
         .task { await load() }
         // The sidebar's team: its projects and counts.
         .task(id: usesSidebar ? sidebarTeam?.id : nil) {
@@ -132,8 +138,9 @@ struct TeamsView: View {
                 onNewTeam: { newTeamName = ""; showingCreateTeam = true },
                 teamActions: { team in teamMenu(team) })
             .penpotPageBackground()
-            .navigationTitle("Dashboard")
-            .accountSubtitle()
+            // Beside the window's buttons a title would be cut after a few letters.
+            .navigationTitle(hasWindowControls ? Text(verbatim: "") : Text("Dashboard"))
+            .accountSubtitle(isShown: !hasWindowControls)
             .toolbar {
                 profileToolbarItem
                 openLinkToolbarItem
@@ -276,7 +283,8 @@ struct TeamsView: View {
             // Hiding the capsule doesn't reclaim the padding it reserved, so the item
             // still starts ~14pt inside the bar's own 16pt margin; pulling that back
             // lands the avatar on the same 16pt edge as the title and the cards.
-            profileItem(leadingInset: -14).sharedBackgroundVisibility(.hidden)
+            // Not beside the window's buttons in the sidebar, which it would run into.
+            profileItem(leadingInset: usesSidebar && hasWindowControls ? 0 : -14).sharedBackgroundVisibility(.hidden)
         } else {
             // No capsule before 26 — the bar item already sits on the content edge.
             profileItem(leadingInset: 0)

@@ -79,7 +79,7 @@ struct VersionsSheet: View {
                     Text(actionError ?? "")
                 }
         }
-        .presentationDetents([.medium, .large])
+        .penpotSheetDetents([.medium, .large])
         .task { await load() }
         .fullScreenCover(item: $previewTarget) { snapshot in
             VersionPreviewView(fileID: fileID, teamID: teamID, snapshot: snapshot,
