@@ -91,7 +91,7 @@ struct FontsView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: Self.fontContentTypes,
                           allowsMultipleSelection: true) { result in

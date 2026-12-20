@@ -32,7 +32,7 @@ struct LibrariesView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .alert("Rename File", isPresented: renameAlert, presenting: renameTarget) { file in
                 TextField("Name", text: $renameText)
                 Button("Cancel", role: .cancel) {}

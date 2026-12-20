@@ -76,7 +76,7 @@ struct TeamMembersView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .alert(confirmationTitle, isPresented: confirmationAlert, presenting: pendingConfirmation) { confirmation in
                 confirmationButton(for: confirmation)
                 Button("Cancel", role: .cancel) {}

@@ -120,7 +120,7 @@ struct FileInfoSheet: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .refreshable { await load(showsSpinner: false) }
+        .penpotRefreshable { await load(showsSpinner: false) }
     }
 
     // MARK: Rows

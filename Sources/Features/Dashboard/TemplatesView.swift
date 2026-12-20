@@ -63,7 +63,7 @@ struct TemplatesView: View {
             .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .sheet(item: $pendingTemplate) { template in
                 MoveSheet(title: "Add to project", failureTitle: "Couldn’t add template") {
                     try await projectTargets()

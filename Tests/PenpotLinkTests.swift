@@ -141,4 +141,39 @@ final class HandoffLinkTests: XCTestCase {
         XCTAssertEqual(link.frameID, "b")
         XCTAssertEqual(link.pageID, "p")
     }
+
+    // MARK: - What Handoff offers
+
+    /// The screen on top is offered: a board over its file, the file again once it is gone.
+    @MainActor
+    func testHandoffOffersTheTopScreen() {
+        let offers = HandoffOffers()
+        let file = HandoffOffers.Offer(id: UUID(), url: URL(string: "https://penpot.example/file"), title: "File")
+        let cover = HandoffOffers.Offer(id: UUID(), url: URL(string: "https://penpot.example/canvas"), title: "Canvas")
+        offers.offer(file)
+        XCTAssertEqual(offers.current, file.url)
+        offers.offer(cover)
+        XCTAssertEqual(offers.current, cover.url)
+        offers.withdraw(cover.id)
+        XCTAssertEqual(offers.current, file.url)
+        offers.withdraw(file.id)
+        XCTAssertNil(offers.current)
+    }
+
+    /// A screen changing its link (another page, the file's team once known) keeps its place.
+    @MainActor
+    func testAChangedHandoffLinkKeepsItsPlace() {
+        let offers = HandoffOffers()
+        var file = HandoffOffers.Offer(id: UUID(), url: nil, title: "")
+        let board = HandoffOffers.Offer(id: UUID(), url: URL(string: "https://penpot.example/board"), title: "Board")
+        offers.offer(file)
+        XCTAssertNil(offers.current)
+        offers.offer(board)
+        file.url = URL(string: "https://penpot.example/file")
+        offers.offer(file)
+        XCTAssertEqual(offers.current, board.url)
+        XCTAssertEqual(offers.offers.count, 2)
+        offers.withdraw(board.id)
+        XCTAssertEqual(offers.current, file.url)
+    }
 }

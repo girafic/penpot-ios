@@ -18,7 +18,7 @@ struct TeamRecentFilesView: View {
             .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { if files.isEmpty { files = initialFiles } }
-            .refreshable { await reload() }
+            .penpotRefreshable { await reload() }
     }
 
     @ViewBuilder

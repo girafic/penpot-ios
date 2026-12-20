@@ -109,7 +109,7 @@ struct FileViewerView: View {
             // outline again (revalidated, so cheap when nothing changed).
             .onChange(of: live.reloadCount) { Task { await load() } }
             .environment(live)
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             // Reload on dismiss so boards added elsewhere in the meantime (e.g. on the
             // desktop) show up as thumbnails right away.
             .fullScreenCover(item: $canvasPage, onDismiss: { Task { await load() } }) { page in

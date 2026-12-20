@@ -330,7 +330,7 @@ struct BoardDetailView: View {
         .task(id: "\(current.id)|\(currentRevision ?? 0)|\(inspecting || showsGuides)") { await loadInspectBoard() }
         // Penpot sends no comment events, so threads are fetched again while the board is open.
         .task { await pollComments() }
-        .refreshable { await load() }
+        .penpotRefreshable { await load() }
         .sheet(item: $selectedThread) { thread in
             CommentThreadSheet(fileID: fileID, thread: thread, profiles: profiles,
                                teamID: teamID) {

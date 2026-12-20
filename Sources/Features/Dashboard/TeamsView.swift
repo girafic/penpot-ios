@@ -107,7 +107,7 @@ struct TeamsView: View {
                     // No account menu here: logging out lives in Settings, one tap away
                     // behind the profile avatar.
                 }
-                .refreshable { await load() }
+                .penpotRefreshable { await load() }
                 .navigationDestination(for: LinkedFile.self) { linked in
                     // Its own identity: a second link to the same place would otherwise
                     // find the view of the first, which has followed its link already.
@@ -138,7 +138,7 @@ struct TeamsView: View {
                 profileToolbarItem
                 openLinkToolbarItem
             }
-            .refreshable {
+            .penpotRefreshable {
                 await load()
                 await sidebarOverview?.load(appState: appState)
             }

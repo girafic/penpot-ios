@@ -182,6 +182,7 @@ Every screen is built from `Sources/Common`; there is no `List` or `Form` left i
 | `PenpotMenuChoices` / `PenpotMenuCheckLabel` | single choices and toggles inside a `Menu` |
 | `.toggleStyle(.penpot)` | every `Toggle`: Penpot's 30×18 switch (×1.2), not iOS 26's 63×28 one |
 | `.navigationChromeFollowsAppearance()` | a page or page state with no scroll view (see the traps below) |
+| `.penpotRefreshable { }` | pull to refresh; never SwiftUI's `refreshable` (see the traps below) |
 | `.accountSubtitle()` | a dashboard or team screen: the active account under the title |
 | `.penpotReadableWidth(.auth/.form/.list/.table)` | a screen's column of cards or fields, centred on wide screens: Penpot's 412 (sign-in; `EmptyStateView` and `ErrorStateView` too), 500 (settings forms, tabs and bottom bars), 712 (lists), 1000 (team tables); grids of files stay wide |
 
@@ -260,9 +261,16 @@ with equal evidence:
   live changes matter. Anything that must outlive navigation inside a screen belongs to an
   object with its own `Task` (`LiveFile.start`), ended by `.onRemoval`
   (`LiveFile.stop`), which comes when the screen is closed, also from under a board. Not by
-  `deinit`: SwiftUI keeps a closed screen's state (the link that opened it holds its
-  initial values), so every file ever opened kept its socket, and opened again it showed
-  the user themselves as "Also in this file".
+  `deinit`: the link that opened a screen holds its initial state, so every file ever
+  opened kept its socket, and opened again it showed the user themselves as "Also in this
+  file" (1.4 and before).
+- **iOS 26 never frees a closed screen's refresh control** (a layout constraint of the
+  navigation bar holds it), and SwiftUI's `refreshable` action holds the screen's view with
+  all its state: every file opened stayed in memory, pages and search index included.
+  `.penpotRefreshable` leaves the control an empty box. **`userActivity` leaks too** (its
+  closure and tracking state hold each other), so `.handoff` keeps its own list of offers
+  (`HandoffOffers`, the topmost screen's link). To check: open two files in turn by link,
+  then `heap <pid> | grep LiveFile` (one is right) and `leaks <pid>` (on the iPad simulator).
 - **A `UIViewRepresentable` with an empty `updateUIView` never shows new input.**
   `BoardVectorView` kept its first PDF; a board redrawn live stayed old until it swaps the
   page in `updateUIView`.
@@ -915,7 +923,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 355 tests across 32 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 357 tests across 32 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,

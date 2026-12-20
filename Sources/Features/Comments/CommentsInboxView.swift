@@ -30,7 +30,7 @@ struct CommentsInboxView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             // Reading a thread marks it read, so re-sync once the sheet is gone rather than
             // pulling it out from under the open sheet.
             .sheet(item: $selected, onDismiss: { Task { await load() } }) { thread in

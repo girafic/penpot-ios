@@ -144,7 +144,7 @@ struct VersionsSheet: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .refreshable { await refetch() }
+        .penpotRefreshable { await refetch() }
     }
 
     // MARK: Rows

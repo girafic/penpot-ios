@@ -52,7 +52,7 @@ struct TeamDashboardView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
     }
 
     @ViewBuilder

@@ -32,14 +32,86 @@ enum Handoff {
     }
 }
 
-extension View {
-    /// Offers `url` to the user's other devices while this view is on screen.
-    func handoff(_ url: URL?, title: String) -> some View {
-        userActivity(Handoff.activityType, isActive: url != nil) { activity in
-            activity.title = title
-            activity.webpageURL = url
-            activity.isEligibleForHandoff = true
-            activity.isEligibleForSearch = false
+/// What the screens on the display offer, the topmost last: that one is handed off. A cover
+/// closed gives way to the screen under it, which never disappeared.
+@MainActor
+final class HandoffOffers {
+    static let shared = HandoffOffers()
+
+    struct Offer: Equatable {
+        let id: UUID
+        var url: URL?
+        var title: String
+    }
+
+    private(set) var offers: [Offer] = []
+    private var activity: NSUserActivity?
+
+    /// The link another device is shown.
+    var current: URL? { offers.last?.url }
+
+    func offer(_ offer: Offer) {
+        if let index = offers.firstIndex(where: { $0.id == offer.id }) {
+            guard offers[index] != offer else { return }
+            offers[index] = offer
+        } else {
+            offers.append(offer)
         }
+        publish()
+    }
+
+    func withdraw(_ id: UUID) {
+        offers.removeAll { $0.id == id }
+        publish()
+    }
+
+    private func publish() {
+        guard let top = offers.last, let url = top.url else {
+            activity?.invalidate()
+            activity = nil
+            return
+        }
+        guard activity?.webpageURL != url || activity?.title != top.title else { return }
+        activity?.invalidate()
+        let next = NSUserActivity(activityType: Handoff.activityType)
+        next.title = top.title
+        next.webpageURL = url
+        next.isEligibleForHandoff = true
+        next.isEligibleForSearch = false
+        next.becomeCurrent()
+        activity = next
+    }
+}
+
+extension View {
+    /// Offers `url` to the user's other devices while this view is on screen. Not SwiftUI's
+    /// `userActivity`: its closure and tracking state hold each other, so every screen
+    /// offering one stayed in memory.
+    func handoff(_ url: URL?, title: String) -> some View {
+        modifier(HandoffModifier(url: url, title: title))
+    }
+}
+
+private struct HandoffModifier: ViewModifier {
+    let url: URL?
+    let title: String
+    @State private var id = UUID()
+    @State private var isOnScreen = false
+
+    private var offer: HandoffOffers.Offer { .init(id: id, url: url, title: title) }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                isOnScreen = true
+                HandoffOffers.shared.offer(offer)
+            }
+            .onDisappear {
+                isOnScreen = false
+                HandoffOffers.shared.withdraw(id)
+            }
+            .onChange(of: offer) { _, offer in
+                if isOnScreen { HandoffOffers.shared.offer(offer) }
+            }
     }
 }

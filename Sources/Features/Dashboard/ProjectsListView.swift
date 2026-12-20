@@ -37,7 +37,7 @@ struct ProjectsListView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .alert("New Project", isPresented: $showingCreate) {
                 TextField("Project name", text: $newName)
                 Button("Cancel", role: .cancel) {}

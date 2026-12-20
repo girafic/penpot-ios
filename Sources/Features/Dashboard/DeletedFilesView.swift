@@ -45,7 +45,7 @@ struct DeletedFilesView: View {
             .accountSubtitle()
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .confirmationDialog("Delete Forever", isPresented: deleteDialog, presenting: fileToDelete) { file in
                 Button("Delete Forever", role: .destructive) { Task { await deleteForever(file) } }
                 Button("Cancel", role: .cancel) {}

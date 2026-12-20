@@ -62,7 +62,7 @@ struct ProjectFilesView: View {
                 }
             }
             .task { await load() }
-            .refreshable { await load() }
+            .penpotRefreshable { await load() }
             .alert("New File", isPresented: $showingCreate) {
                 TextField("File name", text: $newName)
                 Button("Cancel", role: .cancel) {}
