@@ -36,7 +36,7 @@ final class LiveAndInspectTests: XCTestCase {
            {"~:type":"~:mov-objects","~:page-id":"~up2","~:parent-id":"~ugroup","~:shapes":["~ua","~ub"]}
          ]}
         """
-        guard case .fileChange(let revn, let pages, let objects, let pagesChanged)? =
+        guard case .fileChange(let revn, let pages, let objects, let pagesChanged, _)? =
                 PenpotNotifications.event(from: message, fileID: "f1") else {
             return XCTFail("not a file change")
         }
@@ -48,7 +48,7 @@ final class LiveAndInspectTests: XCTestCase {
 
     func testPageChangesAskForTheWholeFile() throws {
         let message = #"{"~:type":"~:file-change","~:file-id":"~uf1","~:revn":3,"~:changes":[{"~:type":"~:add-page","~:id":"~up9","~:name":"New"}]}"#
-        guard case .fileChange(_, let pages, _, let pagesChanged)? =
+        guard case .fileChange(_, let pages, _, let pagesChanged, _)? =
                 PenpotNotifications.event(from: message, fileID: "f1") else {
             return XCTFail("not a file change")
         }
@@ -82,13 +82,58 @@ final class LiveAndInspectTests: XCTestCase {
     /// A `file-change` as a Penpot devenv (2.19) sent it after a fill was changed.
     func testFileChangeFromPenpot() {
         let message = ##"{"~:type":"~:file-change","~:profile-id":"~u6ef122f5-06d2-8182-8009-02a93e9cab41","~:file-id":"~u6ef122f5-06d2-8182-8009-02a955d542da","~:session-id":"~u58e8e0d6-c157-4cb4-8807-1c486f11f768","~:revn":20,"~:vern":0,"~:changes":[{"~:type":"~:mod-obj","~:page-id":"~u43a47cf1-669c-80f7-8004-18ac29b8f1f4","~:id":"~u43a47cf1-669c-80f7-8004-18ac2dc275aa","~:operations":[{"~:type":"~:set","~:attr":"~:fills","~:val":[{"~:fill-color":"#ff3366","~:fill-opacity":1}]}]}],"~:topic":"~u6ef122f5-06d2-8182-8009-02a955d542da"}"##
-        guard case .fileChange(let revn, let pages, let objects, false)? =
+        guard case .fileChange(let revn, let pages, let objects, false, let profile)? =
                 PenpotNotifications.event(from: message, fileID: "6ef122f5-06d2-8182-8009-02a955d542da") else {
             return XCTFail("not a file change")
         }
         XCTAssertEqual(revn, 20)
+        XCTAssertEqual(profile, "6ef122f5-06d2-8182-8009-02a93e9cab41")
         XCTAssertEqual(pages, ["43a47cf1-669c-80f7-8004-18ac29b8f1f4"])
         XCTAssertEqual(objects, ["43a47cf1-669c-80f7-8004-18ac2dc275aa"])
+    }
+
+    // MARK: - Changes while the file is open
+
+    private func board(_ id: String, _ name: String) -> Board {
+        Board(id: id, pageID: "p1", name: name, selrect: Selrect(x: 0, y: 0, width: 390, height: 844))
+    }
+
+    /// One person's changes to one page within five minutes are one entry, which moves up;
+    /// another person, another page or a later change is a new one.
+    @MainActor
+    func testChangesMergeByPersonPageAndTime() {
+        let live = LiveFile(fileID: "f1")
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        live.record(.boards, profiles: ["u1"], pageID: "p1", pageName: "Screens",
+                    boards: [board("a", "Home")], at: start)
+        live.record(.boards, profiles: ["u2"], pageID: "p1", pageName: "Screens",
+                    boards: [board("b", "Cart")], at: start.addingTimeInterval(10))
+        live.record(.boards, profiles: ["u1"], pageID: "p1", pageName: "Screens",
+                    boards: [board("b", "Cart"), board("a", "Home 2")], at: start.addingTimeInterval(60))
+        XCTAssertEqual(live.changes.count, 2)
+        XCTAssertEqual(live.changes[0].profileIDs, ["u1"])
+        XCTAssertEqual(live.changes[0].boards.map(\.name), ["Home 2", "Cart"])
+        XCTAssertEqual(live.changes[0].date, start.addingTimeInterval(60))
+        XCTAssertEqual(live.changes[1].profileIDs, ["u2"])
+
+        live.record(.boards, profiles: ["u1"], pageID: "p1", pageName: "Screens",
+                    boards: [board("c", "Detail")], at: start.addingTimeInterval(60 + LiveFile.changeWindow))
+        live.record(.boards, profiles: ["u1"], pageID: "p2", pageName: "Other", boards: [],
+                    at: start.addingTimeInterval(61 + LiveFile.changeWindow))
+        live.record(.restored, profiles: [], pageID: nil, pageName: nil, boards: [],
+                    at: start.addingTimeInterval(62 + LiveFile.changeWindow))
+        live.record(.restored, profiles: [], pageID: nil, pageName: nil, boards: [],
+                    at: start.addingTimeInterval(63 + LiveFile.changeWindow))
+        XCTAssertEqual(live.changes.map(\.kind), [.restored, .restored, .boards, .boards, .boards, .boards])
+        XCTAssertEqual(live.changes[2].pageName, "Other")
+        XCTAssertEqual(live.changes[3].boards.map(\.name), ["Detail"])
+    }
+
+    func testRelativeDateOfAppMadeDates() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let english = Locale(identifier: "en_US")
+        XCTAssertEqual(PenpotDate.relative(now.addingTimeInterval(-120), now: now, locale: english), "2 minutes ago")
+        XCTAssertEqual(PenpotDate.relative(now.addingTimeInterval(-3), now: now, locale: english), "3 seconds ago")
     }
 
     // MARK: - Changed boards

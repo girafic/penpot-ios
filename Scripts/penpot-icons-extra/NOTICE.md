@@ -3,7 +3,7 @@
 These icons fill gaps in Penpot's icon set: bell, key, camera, users, send,
 unpin, add comment, template, unpublish, active filter, appearance, info, available
 offline (Feather's `arrow-down-circle`), no connection (Feather's `cloud-off`),
-keyboard (drawn here) and favorites (Feather's `star`). (Penpot's
+keyboard (drawn here), favorites (Feather's `star`) and print (Feather's `printer`). (Penpot's
 own `info` icon is an exclamation mark, which reads as a warning.) They follow
 Penpot's own conventions: a 16×16 grid, a 1.33 stroke and round caps and joins.
 `Scripts/fetch-penpot-icons.sh` turns them into template PDFs in

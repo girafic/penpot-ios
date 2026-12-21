@@ -19,8 +19,9 @@ enum PenpotNotifications {
     enum Event: Sendable {
         /// Someone saved changes. `pageIDs` are the pages they touched, `objectIDs` the
         /// shapes (and their parents) named in them; `pagesChanged` when pages were added,
-        /// renamed, moved or deleted.
-        case fileChange(revn: Int?, pageIDs: Set<String>, objectIDs: Set<String>, pagesChanged: Bool)
+        /// renamed, moved or deleted. `profileID` is who saved them.
+        case fileChange(revn: Int?, pageIDs: Set<String>, objectIDs: Set<String>, pagesChanged: Bool,
+                        profileID: String?)
         /// Another session has the file open.
         case present(sessionID: String, profileID: String)
         /// A session closed the file.
@@ -188,7 +189,8 @@ enum PenpotNotifications {
                 }
             }
             let revn = (message["revn"] as? Int) ?? (message["revn"] as? NSNumber)?.intValue
-            return .fileChange(revn: revn, pageIDs: pages, objectIDs: objects, pagesChanged: pagesChanged)
+            return .fileChange(revn: revn, pageIDs: pages, objectIDs: objects, pagesChanged: pagesChanged,
+                               profileID: message["profile-id"] as? String)
         case "join-file", "presence":
             guard let session = message["session-id"] as? String,
                   let profile = message["profile-id"] as? String else { return nil }

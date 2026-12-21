@@ -492,6 +492,18 @@ final class PrototypeStageView: UIView {
         show(model.viewerBoards[index + offset], transition: transition, preserveScroll: false, remember: true)
     }
 
+    /// The player's "Play automatically": the next board of the viewer's list, after the
+    /// last one the first again, cross-faded. Not remembered for going back: a stand runs
+    /// for hours.
+    func advance() {
+        guard let model, let first = model.viewerBoards.first else { return }
+        let index = current.flatMap { model.viewerBoards.firstIndex(of: $0.boardID) }
+        let next = index.flatMap { model.viewerBoards.indices.contains($0 + 1) ? model.viewerBoards[$0 + 1] : nil }
+            ?? first
+        guard next != current?.boardID else { return }
+        show(next, transition: .slideshow, preserveScroll: false, remember: false)
+    }
+
     /// The keyboard's zoom, around the middle of the board on screen.
     func zoom(by factor: CGFloat) {
         guard let current else { return }

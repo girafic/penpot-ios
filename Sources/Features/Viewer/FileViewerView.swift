@@ -60,6 +60,12 @@ struct FileViewerView: View {
     @State private var showsExportBoards = false
     @State private var isExporting = false
     @State private var exportedDocument: ExportedDocument?
+    /// What others saved while the file is open (``FileChangesSheet``), and the board
+    /// picked there, opened once the sheet is gone.
+    @State private var showsChanges = false
+    @State private var changedBoardToOpen: Board?
+    /// Boards on their way to the print panel (``BoardPrinting``).
+    @State private var printJob: BoardPrintJob?
     @State private var actionError: String?
     /// The search over the file's pages, boards, components, texts and layers.
     @State private var search = FileSearchModel()
@@ -178,6 +184,19 @@ struct FileViewerView: View {
                               liveRevision: { live.revision(of: $0) },
                               onRestored: { Task { await load() } })
             }
+            // The board opens once the sheet is gone: pushed while it goes, it stays blank.
+            .sheet(isPresented: $showsChanges, onDismiss: {
+                guard let board = changedBoardToOpen else { return }
+                changedBoardToOpen = nil
+                linkedBoard = LinkedBoard(board: shownPages.flatMap(\.boards).first { $0.id == board.id } ?? board)
+            }) {
+                if let baseURL = appState.client?.baseURL {
+                    FileChangesSheet(live: live, baseURL: baseURL) { board in
+                        changedBoardToOpen = board
+                        showsChanges = false
+                    }
+                }
+            }
             .sheet(isPresented: $showFileInfo) {
                 FileInfoSheet(fileID: file.id, fileName: fileName, file: keptFile)
             }
@@ -187,6 +206,7 @@ struct FileViewerView: View {
                 }
             }
             .fileExportPresentation(isExporting: $isExporting, document: $exportedDocument)
+            .boardPrinting($printJob)
             .alert("Something went wrong", isPresented: actionErrorAlert) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -198,12 +218,14 @@ struct FileViewerView: View {
     private var isCovered: Bool {
         !isOnTop || canvasPage != nil || nativeCanvasPage != nil || viewModePage != nil || linkedThread != nil
             || showShareLinks || showVersions || showFileInfo || showsExportBoards || exportBoardTarget != nil
-            || exportedDocument != nil || actionError != nil
+            || exportedDocument != nil || actionError != nil || printJob != nil || showsChanges
     }
 
     private var shortcuts: [PenpotShortcut: () -> Void] {
-        if selectedBoards != nil {
-            return [.cancel: { withAnimation { selectedBoards = nil } }]
+        if let selectedBoards {
+            var actions: [PenpotShortcut: () -> Void] = [.cancel: { withAnimation { self.selectedBoards = nil } }]
+            if !selectedBoards.isEmpty { actions[.print] = { printBoards(boardsSelected) } }
+            return actions
         }
         return [.search: { showsSearch = true }]
     }
@@ -245,6 +267,9 @@ struct FileViewerView: View {
             Text("\(selection.count) boards")
                 .font(.workSans(.subheadline, weight: .medium))
             Spacer()
+            Button("Print") { printBoards(boardsSelected) }
+                .buttonStyle(.penpot(.secondary, size: .compact))
+                .disabled(selection.isEmpty)
             Button("Export") { showsExportBoards = true }
                 .buttonStyle(.penpot(.primary, size: .compact))
                 .disabled(selection.isEmpty)
@@ -280,6 +305,9 @@ struct FileViewerView: View {
                     }
                     if !live.peers.isEmpty {
                         peersRow(baseURL: baseURL)
+                    }
+                    if !live.changes.isEmpty {
+                        FileChangesRow(live: live) { showsChanges = true }
                     }
                     if let assets, !assets.isEmpty {
                         assetsRow(assets)
@@ -421,6 +449,9 @@ struct FileViewerView: View {
                 Button { exportBoardTarget = board } label: {
                     AppIcon.download.label("Export board…")
                 }
+                Button { printBoards([board]) } label: {
+                    AppIcon.printer.label("Print…")
+                }
                 Button {
                     withAnimation { selectedBoards = [board.id] }
                 } label: {
@@ -467,6 +498,14 @@ struct FileViewerView: View {
                 await search.run(pages: shownPages, components: assets?.components ?? [],
                                  live: live.searchEntries)
             }
+    }
+
+    /// The boards, as they are now, to the print panel: one under its own name, several
+    /// under the file's.
+    private func printBoards(_ boards: [Board]) {
+        let items = boards.compactMap { board in renders(of: board).map { (board, $0) } }
+        guard !items.isEmpty else { return }
+        printJob = BoardPrintJob(name: boards.count == 1 ? boards[0].name : fileName, boards: items)
     }
 
     private func renders(of board: Board) -> BoardRenders? {

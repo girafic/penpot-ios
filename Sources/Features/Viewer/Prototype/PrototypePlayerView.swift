@@ -9,6 +9,7 @@ import UIKit
 struct PrototypePlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     @Environment(AppState.self) private var appState
     @Environment(AppSettings.self) private var settings
     /// A share link's client (``SharedLinkView``): the pages come from it, and there are
@@ -44,6 +45,13 @@ struct PrototypePlayerView: View {
     @State private var stage = PrototypeStageHandle()
     /// Penpot's thumbnails panel: the page's boards to pick from.
     @State private var showsBoards = false
+    /// "Play automatically", the app's own (Penpot has none): the next board every so many
+    /// seconds, after the last the first again, for a stand or a screen nobody touches; 0
+    /// is off. Not in comments mode, nor while a sheet covers the player.
+    @State private var autoAdvance = 0
+    /// When the presenter's panel came (``PresenterPanel``'s timer).
+    @State private var presentationStart = Date()
+    private static let autoAdvanceChoices = [0, 5, 10, 30, 60]
 
     // Comments (Penpot's comments mode)
     @State private var isCommenting = false
@@ -100,6 +108,31 @@ struct PrototypePlayerView: View {
 
     private var showsCommentSidebar: Bool {
         isCommenting && !isFullScreen && !isShareLink && WideLayout.isWide(barWidth) && showsCommentsList
+    }
+
+    /// The presenter's panel (``PresenterPanel``): the prototype is on an external display,
+    /// the phone drives it. Full screen and comments mode show what they always do.
+    private var showsPresenter: Bool {
+        (ExternalDisplay.shared.isConnected || Self.simulatesPresenter) && settings.prototypeOnExternalDisplay
+            && settings.prototypePresenterView && !isFullScreen && !isCommenting && model != nil
+    }
+
+    /// Debug builds take `-SimulatePresenter YES`: the panel without a display, which the
+    /// Simulator only adds from its menu.
+    private static var simulatesPresenter: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SimulatePresenter")
+        #else
+        false
+        #endif
+    }
+
+    /// The threads on the board on screen, as the presenter's notes; nil for a share link.
+    private var currentThreads: [CommentThread]? {
+        guard !isShareLink else { return nil }
+        guard let model, let id = currentBoardID, let board = model.board(id) else { return [] }
+        return pins.filter { PinMath.thread($0, isOn: board, pageBoardIDs: model.rootBoardIDs) }
+            .sorted { ($0.seqn ?? 0) < ($1.seqn ?? 0) }
     }
 
     /// The page's threads, as the comment filters let them show.
@@ -174,7 +207,15 @@ struct PrototypePlayerView: View {
                             withAnimation { showsCommentsList = false }
                         }
                         .frame(width: WideLayout.sidebarWidth(in: barWidth))
+                    } else if showsPresenter, WideLayout.isWide(barWidth), let model {
+                        Divider()
+                        presenterPanel(model, isSidebar: true)
+                            .frame(width: WideLayout.sidebarWidth(in: barWidth))
                     }
+                }
+                if showsPresenter, !WideLayout.isWide(barWidth), let model {
+                    Divider()
+                    presenterPanel(model, isSidebar: false)
                 }
                 if showsBoards, let model, !model.viewerBoards.isEmpty {
                     boardStrip(model)
@@ -212,6 +253,19 @@ struct PrototypePlayerView: View {
         // Someone changed the page: the model and what changed again, in place.
         .task(id: live?.pageRevision(selectedPageID)) { await reloadLivePage() }
         .task { await loadComments() }
+        // "Play automatically": counted from when the board is on screen and drawn.
+        .task(id: "\(autoAdvance) \(currentBoardID ?? "") \(isRendering) \(isCommenting) \(isCovered)") {
+            guard autoAdvance > 0, currentBoardID != nil, !isRendering, !isCommenting, !isCovered else { return }
+            try? await Task.sleep(for: .seconds(autoAdvance))
+            guard !Task.isCancelled else { return }
+            stage.view?.advance()
+        }
+        // A slideshow or a presentation keeps the device awake.
+        .onChange(of: autoAdvance > 0 || showsPresenter, initial: true) { _, awake in
+            UIApplication.shared.isIdleTimerDisabled = awake
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: showsPresenter) { _, shows in if shows { presentationStart = Date() } }
         // Penpot sends no comment events: the threads again every 20 seconds.
         .task {
             while !Task.isCancelled {
@@ -330,6 +384,15 @@ struct PrototypePlayerView: View {
                 // Above the flow menu, which has that corner.
                 if isLoading { loadingBadge.padding(.bottom, showsFlowMenu ? 46 : 0) }
             }
+    }
+
+    private func presenterPanel(_ model: PrototypeModel, isSidebar: Bool) -> some View {
+        PresenterPanel(boards: model.viewerBoards.compactMap(model.board), currentID: currentBoardID,
+                       threads: currentThreads, fileID: fileID, revision: revision, teamID: teamID,
+                       thumbnails: thumbnails, isSidebar: isSidebar,
+                       onNext: { stage.view?.step(by: 1) },
+                       onSelectThread: { selectedThread = $0 },
+                       start: $presentationStart)
     }
 
     /// Penpot's thumbnails panel (`viewer/thumbnails.cljs`).
@@ -513,6 +576,18 @@ struct PrototypePlayerView: View {
                     PenpotMenuCheckLabel(label: Text("Show on external display"),
                                          isOn: settings.prototypeOnExternalDisplay)
                 }
+                if settings.prototypeOnExternalDisplay {
+                    Button { withAnimation { settings.prototypePresenterView.toggle() } } label: {
+                        PenpotMenuCheckLabel(label: Text("Presenter view"), isOn: settings.prototypePresenterView)
+                    }
+                }
+            }
+            Menu {
+                PenpotMenuChoices(selection: $autoAdvance, options: Self.autoAdvanceChoices.map { seconds in
+                    (value: seconds, label: seconds == 0 ? Text("Off") : Text(verbatim: autoAdvanceLabel(seconds)))
+                })
+            } label: {
+                Text("Play automatically")
             }
             Divider()
             if !isShareLink {
@@ -551,6 +626,12 @@ struct PrototypePlayerView: View {
             AppIcon.more.image
         }
         .accessibilityLabel("Prototype options")
+    }
+
+    /// "5 sec", "1 min", in the app's language.
+    private func autoAdvanceLabel(_ seconds: Int) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)
+            .locale(locale))
     }
 
     private var pageSwitcher: some View {

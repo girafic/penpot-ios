@@ -37,10 +37,15 @@ enum PenpotDate {
     ///    in some locales (e.g. Russian "-3 нед." with a literal minus instead of "назад").
     static func relative(from string: String?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let date = date(from: string) else { return "" }
+        return relative(date, locale: locale)
+    }
+
+    /// The same for a date the app took itself.
+    static func relative(_ date: Date, now: Date = Date(), locale: Locale = .autoupdatingCurrent) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         formatter.locale = locale
-        return formatter.localizedString(from: penpotComponents(to: date))
+        return formatter.localizedString(from: penpotComponents(to: date, now: now))
     }
 
     /// How far the server's clock may run ahead of the device's. A comment posted a moment

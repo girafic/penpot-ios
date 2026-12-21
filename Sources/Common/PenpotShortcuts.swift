@@ -12,7 +12,7 @@ enum PenpotShortcut: String, CaseIterable, Identifiable {
     // Boards: the detail, the page canvas, the player
     case zoomIn, zoomOut, resetZoom, fitAll, zoomStyle, fullScreen
     case previousBoard, nextBoard
-    case play, inspect, comments, guides
+    case play, inspect, comments, guides, print
     case cancel
 
     var id: String { rawValue }
@@ -74,6 +74,7 @@ enum PenpotShortcut: String, CaseIterable, Identifiable {
         case .inspect: [Keys("i", afterG: true)]
         case .comments: [Keys("c", afterG: true)]
         case .guides: [Keys("'", .command)]
+        case .print: [Keys("p", .command)]
         // Many of the iPad's keyboards have no Esc key: ⌘. is theirs.
         case .cancel: [Keys(UIKeyCommand.inputEscape), Keys(".", .command)]
         }
@@ -97,6 +98,7 @@ enum PenpotShortcut: String, CaseIterable, Identifiable {
         case .inspect: .appLocalized("Inspect")
         case .comments: .appLocalized("Comments")
         case .guides: .appLocalized("Show / Hide guides")
+        case .print: .appLocalized("Print")
         case .cancel: .appLocalized("Cancel")
         }
     }

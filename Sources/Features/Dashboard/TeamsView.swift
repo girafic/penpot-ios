@@ -146,8 +146,8 @@ struct TeamsView: View {
             // Beside the window's buttons a title would be cut after a few letters.
             .navigationTitle(hasWindowControls ? Text(verbatim: "") : Text("Dashboard"))
             .accountSubtitle(isShown: !hasWindowControls)
+            .safeAreaInset(edge: .bottom, spacing: 0) { sidebarProfile }
             .toolbar {
-                profileToolbarItem
                 openLinkToolbarItem
             }
             .penpotRefreshable {
@@ -290,8 +290,7 @@ struct TeamsView: View {
             // Hiding the capsule doesn't reclaim the padding it reserved, so the item
             // still starts ~14pt inside the bar's own 16pt margin; pulling that back
             // lands the avatar on the same 16pt edge as the title and the cards.
-            // Not beside the window's buttons in the sidebar, which it would run into.
-            profileItem(leadingInset: usesSidebar && hasWindowControls ? 0 : -14).sharedBackgroundVisibility(.hidden)
+            profileItem(leadingInset: -14).sharedBackgroundVisibility(.hidden)
         } else {
             // No capsule before 26 — the bar item already sits on the content edge.
             profileItem(leadingInset: 0)
@@ -310,26 +309,68 @@ struct TeamsView: View {
                     NavigationLink { SettingsView() } label: { profileAvatar(leadingInset: leadingInset) }
                 }
             }
-            .accessibilityLabel(
-                appState.profile?.displayName ?? SessionStore.email ?? String.appLocalized("Account"))
+            .accessibilityLabel(profileName ?? String.appLocalized("Account"))
             // Touch and hold switches accounts, without going through Settings.
-            .contextMenu {
-                if appState.accounts.count > 1 {
-                    Section("Switch Account") {
-                        ForEach(appState.accounts) { account in
-                            Button {
-                                Task { await appState.switchAccount(to: account.id) }
-                            } label: {
-                                // The server on its own line: after a long name on one
-                                // line it was cut off, and two accounts looked the same.
-                                let name = account.fullname ?? account.email ?? account.serverLabel
-                                let distinction = account.distinction(among: appState.accounts)
-                                PenpotMenuCheckLabel(
-                                    label: Text(verbatim: name),
-                                    subtitle: Text(verbatim: distinction == name ? account.serverLabel : distinction),
-                                    isOn: account.id == appState.accountID)
-                            }
-                        }
+            .contextMenu { accountSwitchMenu }
+        }
+    }
+
+    private var profileName: String? { appState.profile?.displayName ?? SessionStore.email }
+
+    /// Penpot's profile at the foot of its dashboard sidebar (`profile-section*`): the
+    /// avatar and the name (the account's server or email below where there are several).
+    /// A tap opens Settings, touch and hold switches accounts. Not in the sidebar's bar:
+    /// in an iPad window the avatar ran into the window's buttons and the bar's top.
+    private var sidebarProfile: some View {
+        let isSelected = sidebarSection == .settings
+        let active = appState.accounts.first { $0.id == appState.accountID }
+        return Button { pick(.settings) } label: {
+            HStack(spacing: 10) {
+                avatar(photoID: appState.profile?.photoId, fallbackIcon: .user, initials: profileName, size: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: profileName ?? String.appLocalized("Account"))
+                        .font(.workSans(.subheadline, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.penpotAccent : Color.primary)
+                        .lineLimit(1)
+                    if appState.accounts.count > 1, let active {
+                        Text(verbatim: active.distinction(among: appState.accounts))
+                            .font(.workSans(.caption))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 8).fill(isSelected ? Color.penpotSurfacePressed : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .contextMenu { accountSwitchMenu }
+        .padding(8)
+        .background(Color.penpotPage)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    /// The accounts to switch to, each with its server (or email) on a second line.
+    @ViewBuilder
+    private var accountSwitchMenu: some View {
+        if appState.accounts.count > 1 {
+            Section("Switch Account") {
+                ForEach(appState.accounts) { account in
+                    Button {
+                        Task { await appState.switchAccount(to: account.id) }
+                    } label: {
+                        // The server on its own line: after a long name on one
+                        // line it was cut off, and two accounts looked the same.
+                        let name = account.fullname ?? account.email ?? account.serverLabel
+                        let distinction = account.distinction(among: appState.accounts)
+                        PenpotMenuCheckLabel(
+                            label: Text(verbatim: name),
+                            subtitle: Text(verbatim: distinction == name ? account.serverLabel : distinction),
+                            isOn: account.id == appState.accountID)
                     }
                 }
             }

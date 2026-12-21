@@ -99,6 +99,9 @@ asset-catalog JSON are deliberately excluded as noise.
   presence), the file's library (`Assets/FileAssetsView`) and the file sheets (export,
   share links, versions, info). The file grid selects boards to export together (a
   page's download button, "Select" in a board's menu; `ExportBoardSheet(boards:)`).
+  **Printing** (the app's own, `BoardPrinting`): a board's menu in the grid, the board
+  detail's ⋮, the selection's "Print" and ⌘P hand the on-device vector PDF, a page per
+  board, to the system's print panel (`.boardPrinting($job)`, a pencil while it draws).
   The file's search (`FileSearchView`: `FileSearchModel`, `FileSearchResultsView`;
   the index `FileSearchIndex` in `Models/FileSearch.swift`) is the grid's `.searchable`.
   `Settings/AccountsSection` lists the other accounts.
@@ -309,7 +312,9 @@ with equal evidence:
   projects, drafts, members, sources, recently deleted and pinned projects; counts from
   `TeamOverview`, which the phone's team screen reads too) and the pick beside it in its
   own `NavigationStack`, so the sidebar stays while a project or file opens there; the
-  system's button hides it. Settings is a pick too (the avatar). Every pick
+  system's button hides it. Settings is a pick too: the profile at the sidebar's foot
+  (Penpot's `profile-section*`, avatar and name, touch and hold switches accounts), not
+  in its bar, where in an iPad window the avatar ran into the window's buttons. Every pick
   starts the stack anew (`TeamsView.fromTheStart`): a screen pushed with its own link isn't
   in `path`, and the split view keeps its detail screens even under a new identity, so
   `NavigationProbe` pops the UIKit stack first and the pick follows a turn later (in the
@@ -540,6 +545,14 @@ with equal evidence:
   revision (`BoardRenders.boardRevisions`; islands follow `pageRevision`); every other
   board keeps its cached render, and Penpot's stale thumbnail stays until the new
   preview is drawn. A reconnect, page changes or a restore revalidate the outline.
+  **What others saved is listed** (`LiveFile.changes`, the app's own; Penpot's history
+  panel shows one's own undo steps): `file-change` names its `profile-id`; who changed
+  which boards of which page, one entry per person and page within five minutes
+  (`record`), pages added/renamed/deleted and restores as entries of their own. The file
+  grid shows the latest under "Changes" (`FileChangesRow`), a tap lists them all
+  (`FileChangesSheet`), a board there opens once the sheet is gone. Only while the file
+  is open, nothing kept. To try it, change a file from another session with
+  `update-file` (any session id) while the app has it open.
 - **The Inspect mode is Penpot's view-mode Inspect** (`ui/inspect/*`): a tap picks the
   innermost shape under the finger (each shape takes the pointer itself; groups only
   through their children; a board where none of its children is, clipping them), the
@@ -869,6 +882,20 @@ with equal evidence:
     board's pan and tap recognizers and the swipes are switched off, so the finger
     neither scrolls nor taps; they come back when it lets go. A hint names the gesture
     when a display joins.
+  - **the presenter view** (Keynote's presenter display, Penpot has none,
+    `PresenterPanel`): while the prototype shows on an external display, the phone keeps
+    its stage to drive it and adds the time of day, the time since the panel came (reset
+    by its button; the player keeps the start, so moving the panel doesn't reset it), the
+    next board of the viewer's list (a tap goes there) and the board's comments as notes.
+    Beside the stage on a wide screen, under it on a phone; not in full screen or comments
+    mode. A check in ⋮ (`AppSettings.prototypePresenterView`, on by default). Debug builds
+    take `-SimulatePresenter YES` to show it without a display (the Simulator adds one
+    only from its menu).
+  - **"Play automatically"** (the app's own): every 5 s to 1 min the next board of the
+    viewer's list, after the last the first again, with half a second's dissolve
+    (`PrototypeStageView.advance`, not remembered for going back), counted from when a
+    board is drawn; it waits in comments mode and under sheets. A slideshow or a
+    presentation keeps the device awake (`isIdleTimerDisabled`).
 
   Penpot's view mode stays in the menu. Traps:
   - a `CATiledLayer` draws its tiles only once on screen, so a board moving in showed
@@ -955,7 +982,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 372 tests across 34 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 374 tests across 34 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
@@ -966,6 +993,7 @@ Inspect's distances between two shapes, its exports, its Styles tab (shorthands 
 Penpot's own) and its HTML (against Penpot's own output) and SVG, tokens under another
 theme, Handoff's links, the files and boards for iOS search, the contrast check, layout
 grids and guides, a version's differences, comments waiting for a connection, keyboard
-shortcuts, a dragged board's picture and PDF, favorites, and a WebKit SVG→PDF probe). No UI
+shortcuts, a dragged board's picture and PDF, favorites, the change log's entries, and a
+WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

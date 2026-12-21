@@ -402,6 +402,11 @@ struct PrototypeTransition: Equatable {
                                               controlPoints: (.zero, CGPoint(x: 1, y: 1)),
                                               offsetEffect: false)
 
+    /// The player's "Play automatically": half a second's dissolve, CSS `ease`.
+    static let slideshow = PrototypeTransition(kind: .dissolve, direction: .zero, duration: 0.5,
+                                                controlPoints: (CGPoint(x: 0.25, y: 0.1), CGPoint(x: 0.25, y: 1)),
+                                                offsetEffect: false)
+
     init(kind: Kind, direction: CGVector, duration: TimeInterval,
          controlPoints: (CGPoint, CGPoint), offsetEffect: Bool) {
         self.kind = kind

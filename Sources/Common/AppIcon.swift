@@ -27,6 +27,8 @@ enum AppIcon {
          keyboard,
          // Favorites (Penpot has no star: drawn in its style).
          star,
+         // Print a board (Penpot has none: Feather's printer in its style).
+         printer,
          // A board's layout grids and the page's guides ("Show guides").
          layoutGuides,
          // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
@@ -86,6 +88,7 @@ enum AppIcon {
         case .layoutGuides: "ic-grid"
         case .keyboard:     "ic-keyboard"          // penpot-icons-extra
         case .star:         "ic-star"              // penpot-icons-extra
+        case .printer:      "ic-printer"           // penpot-icons-extra
         // penpot-icons-extra
         case .notifications: "ic-bell"
         case .key:          "ic-key"

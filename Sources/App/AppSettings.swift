@@ -78,6 +78,12 @@ final class AppSettings {
         didSet { defaults.set(prototypeOnExternalDisplay, forKey: Keys.prototypeOnExternalDisplay) }
     }
 
+    /// While the prototype shows on a connected display, the phone adds the time, the next
+    /// board and the board's comments (``PresenterPanel``). On by default.
+    var prototypePresenterView: Bool {
+        didSet { defaults.set(prototypePresenterView, forKey: Keys.prototypePresenterView) }
+    }
+
     /// The active thread filter as one value.
     var commentFilters: CommentFilters {
         CommentFilters(mode: commentFilterMode, showResolved: showResolvedComments)
@@ -95,6 +101,7 @@ final class AppSettings {
         static let showResolvedComments = "settings.showResolvedComments"
         static let prototypeNavigation = "settings.prototypeNavigation"
         static let prototypeOnExternalDisplay = "settings.prototypeOnExternalDisplay"
+        static let prototypePresenterView = "settings.prototypePresenterView"
         static let prototypeInteractions = "settings.prototypeInteractions"
     }
 
@@ -109,6 +116,7 @@ final class AppSettings {
         showResolvedComments = defaults.bool(forKey: Keys.showResolvedComments)
         prototypeNavigation = defaults.object(forKey: Keys.prototypeNavigation) as? Bool ?? true
         prototypeOnExternalDisplay = defaults.object(forKey: Keys.prototypeOnExternalDisplay) as? Bool ?? true
+        prototypePresenterView = defaults.object(forKey: Keys.prototypePresenterView) as? Bool ?? true
         prototypeInteractions = PrototypeInteractionsMode(
             rawValue: defaults.string(forKey: Keys.prototypeInteractions) ?? "") ?? .showOnClick
         // didSet doesn't fire during init — install the chosen language bundle explicitly.

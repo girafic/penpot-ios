@@ -100,6 +100,7 @@ EXTRA_ICONS=(bell key contrast camera users send pin-off comment-add
              download-circle cloud-off   # "Available Offline" and no connection
              keyboard   # Settings → Keyboard shortcuts
              star       # Favorites
+             printer    # Print
              info-i)   # Penpot's own `info` is an exclamation mark ("!"), which reads as a warning
 
 mkdir -p "$OUT_DIR"

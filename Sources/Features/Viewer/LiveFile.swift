@@ -52,6 +52,33 @@ final class LiveFile {
     private(set) var reloadCount = 0
     private(set) var isDeleted = false
 
+    /// What others saved while the file is open, newest first: the app's own (Penpot's
+    /// history panel lists one's own undo steps only). Changes come in bursts while someone
+    /// works, so one person's changes to one page within five minutes are one entry, which
+    /// moves up with each.
+    struct Change: Identifiable, Equatable {
+        enum Kind: Equatable {
+            /// Shapes on a page: the boards they changed (none for shapes outside every board).
+            case boards
+            /// Pages added, renamed, moved or deleted.
+            case pages
+            /// A version was restored: everything changed.
+            case restored
+        }
+        let id: UUID
+        let kind: Kind
+        var profileIDs: [String]
+        let pageID: String?
+        var pageName: String?
+        /// The changed boards as they were after the change, in the page's order.
+        var boards: [Board]
+        var date: Date
+    }
+
+    private(set) var changes: [Change] = []
+    /// One entry takes one person's changes to one page for this long.
+    static let changeWindow: TimeInterval = 5 * 60
+
     /// Boards drawn again since the outline was loaded, with the revision they changed at.
     private var boardRevisions: [String: Int] = [:]
     /// The latest name and geometry of the boards of the pages fetched again.
@@ -73,6 +100,9 @@ final class LiveFile {
         var revision: Int?
         var pagesChanged = false
         var since: Date?
+        /// Who changed each page; who changed the pages themselves.
+        var pageProfiles: [String: Set<String>] = [:]
+        var pageListProfiles = Set<String>()
     }
 
     init(fileID: String) {
@@ -168,6 +198,7 @@ final class LiveFile {
             if profiles[profile] == nil { Task { await loadProfiles(client: client) } }
             prunePointers()
         case .restored:
+            record(.restored, profiles: [], pageID: nil, pageName: nil, boards: [])
             boardRevisions = [:]
             boards = [:]
             pages = [:]
@@ -175,7 +206,12 @@ final class LiveFile {
             reloadCount += 1
         case .deleted:
             isDeleted = true
-        case .fileChange(let revision, let pageIDs, let objectIDs, let pagesChanged):
+        case .fileChange(let revision, let pageIDs, let objectIDs, let pagesChanged, let profile):
+            if let profile {
+                for page in pageIDs { pending.pageProfiles[page, default: []].insert(profile) }
+                if pagesChanged { pending.pageListProfiles.insert(profile) }
+                if profiles[profile] == nil { Task { await loadProfiles(client: client) } }
+            }
             pending.pages.formUnion(pageIDs)
             pending.objects.formUnion(objectIDs)
             pending.revision = max(pending.revision ?? 0, revision ?? 0)
@@ -223,9 +259,17 @@ final class LiveFile {
             guard !Task.isCancelled else { return }
             let batch = pending
             pending = Pending()
-            if batch.pagesChanged { reloadCount += 1 }
+            if batch.pagesChanged {
+                reloadCount += 1
+                record(.pages, profiles: batch.pageListProfiles, pageID: nil, pageName: nil, boards: [])
+            }
             for pageID in batch.pages {
-                await refresh(pageID, objects: batch.objects, revision: batch.revision, client: client)
+                guard let changed = await refresh(pageID, objects: batch.objects, revision: batch.revision,
+                                                  client: client) else { continue }
+                // A page added, renamed or moved is in the entry for the pages already.
+                if changed.isEmpty, batch.pagesChanged { continue }
+                record(.boards, profiles: batch.pageProfiles[pageID] ?? [], pageID: pageID,
+                       pageName: pages[pageID]?.summary.name, boards: changed)
             }
         }
     }
@@ -247,16 +291,19 @@ final class LiveFile {
         let lostShapes: Bool
     }
 
-    private func refresh(_ pageID: String, objects: Set<String>, revision: Int?, client: PenpotClient) async {
+    /// Fetches the page again; the boards that changed, in the page's order (nil when the
+    /// page couldn't be read: deleted, or the connection is gone).
+    private func refresh(_ pageID: String, objects: Set<String>, revision: Int?,
+                         client: PenpotClient) async -> [Board]? {
         guard let data = try? await client.pageJSON(fileID: fileID, pageID: pageID) else {
             NSLog("LiveFile — page %@ could not be fetched", pageID)
-            return
+            return nil
         }
         var earlier = fingerprints[pageID]
         if earlier == nil { earlier = await cachedFingerprints(pageID, client: client) }
         guard let state = try? await Task.detached(priority: .userInitiated, operation: {
             try Self.read(data, pageID: pageID, objects: objects)
-        }).value else { return }
+        }).value else { return nil }
 
         let revision = revision.flatMap { $0 > 0 ? $0 : nil }
             ?? (max(baseRevision ?? 0, boardRevisions.values.max() ?? 0) + 1)
@@ -273,6 +320,29 @@ final class LiveFile {
         pages[pageID] = (revision, state.summary)
         searchEntries[pageID] = state.searchEntries
         fingerprints[pageID] = state.fingerprints
+        return state.summary.boards.filter { changed.contains($0.id) }
+    }
+
+    /// Notes a change in ``changes``: into the entry of the same people, page and kind of
+    /// the last five minutes, which moves to the top, or as a new one.
+    func record(_ kind: Change.Kind, profiles: Set<String>, pageID: String?, pageName: String?,
+                boards: [Board], at date: Date = Date()) {
+        if kind != .restored,
+           let index = changes.firstIndex(where: {
+               $0.kind == kind && $0.pageID == pageID && Set($0.profileIDs) == profiles
+                   && date.timeIntervalSince($0.date) < Self.changeWindow
+           }) {
+            var change = changes.remove(at: index)
+            let added = boards.filter { board in !change.boards.contains { $0.id == board.id } }
+            change.boards = change.boards.map { old in boards.first { $0.id == old.id } ?? old } + added
+            change.pageName = pageName ?? change.pageName
+            change.date = date
+            changes.insert(change, at: 0)
+        } else {
+            changes.insert(Change(id: UUID(), kind: kind, profileIDs: profiles.sorted(), pageID: pageID,
+                                  pageName: pageName, boards: boards, date: date), at: 0)
+            if changes.count > 200 { changes.removeLast(changes.count - 200) }
+        }
     }
 
     /// The fingerprints of the page the renderer still holds at the outline's revision: the

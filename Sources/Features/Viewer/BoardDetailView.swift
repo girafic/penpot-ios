@@ -56,6 +56,8 @@ struct BoardDetailView: View {
     @AppStorage("inspect.measureHints") private var measureHints = 0
     /// Penpot's "Show guides": the boards' layout grids and the page's guides.
     @AppStorage("board.showsGuides") private var showsGuides = false
+    /// The board on its way to the print panel (``BoardPrinting``).
+    @State private var printJob: BoardPrintJob?
     /// Penpot's "Show comments list": the threads in a sidebar, on wide screens (the page
     /// canvas and the player share it).
     @AppStorage("comments.showsList") private var showsCommentsList = false
@@ -178,6 +180,7 @@ struct BoardDetailView: View {
     var body: some View {
         boardBody
             .penpotShortcuts(isActive: !isCovered, shortcuts)
+            .boardPrinting($printJob)
             // Handoff: the board, selected in Penpot's editor on the Mac.
             .handoff(Handoff.workspaceURL(server: baseURL, fileID: fileID, teamID: teamID, pageID: current.pageID,
                                           boardID: current.id), title: current.name)
@@ -186,7 +189,7 @@ struct BoardDetailView: View {
     /// A sheet or another screen is over this one: the keyboard is theirs.
     private var isCovered: Bool {
         showCanvas || showViewMode || showThreadList || selectedThread != nil || pendingSelection != nil
-            || newCommentPosition != nil || moveError != nil
+            || newCommentPosition != nil || moveError != nil || printJob != nil
     }
 
     /// Penpot's view mode shortcuts.
@@ -199,6 +202,7 @@ struct BoardDetailView: View {
             .inspect: { withAnimation { toggleInspecting() } },
             .comments: { if isWide { toggleCommentsList() } else { showThreadList = true } },
             .guides: { showsGuides.toggle() },
+            .print: printBoard,
         ]
         if pageBoards.count > 1 {
             actions[.previousBoard] = { step(by: -1) }
@@ -331,6 +335,9 @@ struct BoardDetailView: View {
                     }
                     Button { showCanvas = true } label: {
                         AppIcon.expand.label("Open live canvas")
+                    }
+                    Button(action: printBoard) {
+                        AppIcon.printer.label("Print…")
                     }
                     if let favoriteFile {
                         FavoriteMenuButton(file: favoriteFile, board: current)
@@ -924,6 +931,12 @@ struct BoardDetailView: View {
             guard !Task.isCancelled else { return }
             if case PenpotError.unauthorized = error { appState.logout() }
         }
+    }
+
+    /// The board on screen, as it is now, to the print panel.
+    private func printBoard() {
+        guard let renders = renders(of: current) else { return }
+        printJob = BoardPrintJob(name: current.name, boards: [(current, renders)])
     }
 
     private func renders(of board: Board) -> BoardRenders? {
