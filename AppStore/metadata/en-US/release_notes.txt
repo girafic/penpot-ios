@@ -1,4 +1,12 @@
-Inspect with design tokens, comments without a connection, and much more.
+Favorites, a presenter view, Inspect with design tokens and much more.
+
+AT HAND
+• Favorites: keep files and boards at hand, under Dashboard → Favorites.
+• Print boards with AirPrint, one or several at once.
+
+PRESENT
+• Presenter view: while the prototype plays on a connected display or with AirPlay, your iPhone shows the time, the next board and the board’s comments as notes.
+• Play automatically: the prototype moves on to the next board every few seconds, for a stand or a screen nobody touches.
 
 INSPECT
 • Styles: every value shows the design token applied to it and what it resolves to, as in Penpot.
@@ -8,6 +16,7 @@ INSPECT
 • Export single layers, with their presets from Penpot too, and read the annotations of components.
 
 VIEW AND COMPARE
+• Changes: while a file is open, see who changed which boards, and open them from there.
 • Versions: lay the earlier board and the board now over each other, or have the differences marked.
 • Design tokens: switch themes, to dark for example, without changing the file.
 • Show layout grids and guides.

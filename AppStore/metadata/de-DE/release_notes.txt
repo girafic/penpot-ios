@@ -1,4 +1,12 @@
-Spezifikation mit Design-Tokens, Kommentare ohne Verbindung und vieles mehr.
+Favoriten, eine Referentenansicht, Spezifikation mit Design-Tokens und vieles mehr.
+
+GRIFFBEREIT
+• Favoriten: Halten Sie Dateien und Zeichenflächen griffbereit, unter Dashboard → Favoriten.
+• Drucken Sie Zeichenflächen per AirPrint, einzeln oder mehrere auf einmal.
+
+PRÄSENTIEREN
+• Referentenansicht: Während der Prototyp auf einem angeschlossenen Bildschirm oder per AirPlay läuft, zeigt Ihr iPhone die Uhrzeit, die nächste Zeichenfläche und deren Kommentare als Notizen.
+• Automatisch abspielen: Der Prototyp geht alle paar Sekunden zur nächsten Zeichenfläche weiter, etwa für einen Messestand oder einen Bildschirm, den niemand bedient.
 
 SPEZIFIKATION
 • Stile: Jeder Wert zeigt den Design-Token, der auf ihm liegt, und was daraus wird, wie in Penpot.
@@ -8,6 +16,7 @@ SPEZIFIKATION
 • Exportieren Sie einzelne Ebenen, auch mit den Voreinstellungen aus Penpot, und lesen Sie die Anmerkungen zu Komponenten.
 
 ANSEHEN UND VERGLEICHEN
+• Änderungen: Solange eine Datei offen ist, sehen Sie, wer welche Zeichenflächen geändert hat, und öffnen sie von dort.
 • Versionen: Legen Sie die frühere und die aktuelle Zeichenfläche übereinander, oder lassen Sie die Unterschiede markieren.
 • Design-Tokens: Schalten Sie Themes um, zum Beispiel auf Dunkel, ohne die Datei zu ändern.
 • Blenden Sie Layout-Raster und Hilfslinien ein.

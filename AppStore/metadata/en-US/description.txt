@@ -6,7 +6,8 @@ SEE YOUR DESIGNS
 • Boards are drawn on your iPhone as vector graphics, so text and shapes stay sharp at any zoom.
 • Open a whole page on a zoomable canvas, with every board in its place.
 • Search a file: its pages, boards and components, and every text and layer name in it.
-• Changes your team makes in Penpot appear within seconds, and you see who else has the file open.
+• Changes your team makes in Penpot appear within seconds. You see who changed which board and who else has the file open.
+• Keep files and boards at hand as favorites.
 • Files you opened before load instantly, even large design systems.
 • Find files and boards in iOS search, use them in Shortcuts, and go on at your Mac with Handoff.
 • Make files available offline: their boards, canvas, Inspect, prototype and assets then open without a connection.
@@ -20,8 +21,8 @@ INSPECT
 
 PLAY AND PRESENT
 • Prototypes play right in the app, full screen or within the safe area, with Penpot's transitions and overlays.
-• Swipe through the boards, or pick one from the board strip.
-• Present on a connected display or with AirPlay: the prototype plays there full size while you tap through it on your iPhone. Touch and hold to point at something with a red dot.
+• Swipe through the boards, or pick one from the board strip. Or let the prototype play on its own, board after board.
+• Present on a connected display or with AirPlay: the prototype plays there full size while you tap through it on your iPhone, with the next board, the time and the board’s comments as notes. Touch and hold to point at something with a red dot.
 
 REVIEW AND COMMENT
 • See comment pins right on the board, on the page and in the prototype.
@@ -37,7 +38,7 @@ WORK WITH YOUR TEAM
 • Create and revoke share links.
 • Open earlier versions, compare them with the file now and restore them.
 • Manage files, projects, shared libraries and fonts, and bring back deleted files.
-• Export boards, one or several at once, as PNG, JPEG, WebP, SVG or PDF, and download or import .penpot files.
+• Export boards, one or several at once, as PNG, JPEG, WebP, SVG or PDF, print them, and download or import .penpot files.
 
 FEELS LIKE PENPOT
 • The same icons, typeface and colors as Penpot, in light and dark.

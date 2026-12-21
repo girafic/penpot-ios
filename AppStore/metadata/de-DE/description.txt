@@ -6,7 +6,8 @@ DESIGNS ANSEHEN
 • Zeichenflächen werden auf dem iPhone als Vektorgrafik gezeichnet. Text und Formen bleiben in jedem Zoom scharf.
 • Öffnen Sie eine ganze Seite auf einer zoombaren Arbeitsfläche, jede Zeichenfläche an ihrem Platz.
 • Durchsuchen Sie eine Datei: ihre Seiten, Zeichenflächen und Komponenten, jeden Text und jeden Ebenennamen.
-• Änderungen Ihres Teams in Penpot erscheinen nach wenigen Sekunden, und Sie sehen, wer die Datei gerade noch geöffnet hat.
+• Änderungen Ihres Teams in Penpot erscheinen nach wenigen Sekunden. Sie sehen, wer welche Zeichenfläche geändert hat und wer die Datei gerade noch geöffnet hat.
+• Halten Sie Dateien und Zeichenflächen als Favoriten griffbereit.
 • Bereits geöffnete Dateien laden sofort.
 • Finden Sie Dateien in der iOS-Suche und in Kurzbefehlen, und machen Sie per Handoff am Mac weiter.
 • Machen Sie Dateien offline verfügbar, mit Spezifikation, Prototyp und Assets.
@@ -20,8 +21,8 @@ SPEZIFIKATION
 
 ABSPIELEN UND PRÄSENTIEREN
 • Prototypen laufen direkt in der App, im Vollbild oder im sicheren Bereich, mit den Übergängen und Overlays aus Penpot.
-• Wischen Sie durch die Zeichenflächen oder wählen Sie eine aus der Übersicht.
-• Präsentieren Sie auf einem angeschlossenen Bildschirm oder per AirPlay: Dort läuft der Prototyp in voller Größe, während Sie ihn auf dem iPhone durchtippen. Halten Sie den Finger darauf, um mit einem roten Punkt auf etwas zu zeigen.
+• Wischen Sie durch die Zeichenflächen oder wählen Sie eine aus der Übersicht. Oder lassen Sie den Prototyp von selbst ablaufen.
+• Präsentieren Sie auf einem angeschlossenen Bildschirm oder per AirPlay: Dort läuft der Prototyp in voller Größe, während Sie ihn auf dem iPhone durchtippen, mit der nächsten Zeichenfläche, der Uhrzeit und den Kommentaren als Notizen. Halten Sie den Finger darauf, um mit einem roten Punkt auf etwas zu zeigen.
 
 PRÜFEN UND KOMMENTIEREN
 • Kommentar-Pins direkt auf der Zeichenfläche, auf der Seite und im Prototyp.
@@ -37,7 +38,7 @@ IM TEAM ARBEITEN
 • Freigabe-Links erstellen und widerrufen.
 • Frühere Versionen öffnen, mit dem aktuellen Stand vergleichen und wiederherstellen.
 • Dateien, Projekte, geteilte Bibliotheken und Schriftarten verwalten und gelöschte Dateien zurückholen.
-• Zeichenflächen einzeln oder mehrere auf einmal als PNG, JPEG, WebP, SVG oder PDF exportieren und .penpot-Dateien herunterladen oder importieren.
+• Zeichenflächen einzeln oder mehrere auf einmal als PNG, JPEG, WebP, SVG oder PDF exportieren oder drucken und .penpot-Dateien herunterladen oder importieren.
 
 FÜHLT SICH AN WIE PENPOT
 • Dieselben Symbole, dieselbe Schrift und dieselben Farben wie Penpot, hell und dunkel.
