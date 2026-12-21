@@ -75,6 +75,8 @@ your team uploaded come from your Penpot server.
   them without a connection: their outline and pages, with every shape, text and layer
   name, and their rendered boards. They are kept for the account that saved them, in the
   app's own storage, which the system does not empty, and are left out of device backups.
+- **Favorites:** the files and boards you add to your favorites, with their names, kept
+  for the account on your device only and left out of device backups.
 - **iOS search and Shortcuts (iPhone):** the names of your teams' recently changed files
   and of the files you opened, with their project and team, and the names of the boards
   in the files you opened, with a small preview, so that iOS search (Spotlight) finds them
@@ -106,6 +108,7 @@ which fill in the login form next time:
 - your recent searches;
 - all caches;
 - the files it made available offline;
+- its favorites;
 - its files and boards in iOS search and Shortcuts;
 - its comments still waiting to be sent;
 - the cookies and website data of the screens that show Penpot's web app.

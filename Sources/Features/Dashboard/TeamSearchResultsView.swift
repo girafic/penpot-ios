@@ -64,7 +64,10 @@ struct TeamSearchResultsView: View {
                                     subtitle: projectName(for: file))
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { OfflineMenuButton(file: file) }
+                    .contextMenu {
+                            OfflineMenuButton(file: file)
+                            FavoriteMenuButton(file: file)
+                        }
                     // Rides along with the push without swallowing it — just a signal
                     // that this term earned a history entry.
                     .simultaneousGesture(TapGesture().onEnded { onResultOpened() })

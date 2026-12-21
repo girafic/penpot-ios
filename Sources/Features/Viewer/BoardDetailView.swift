@@ -32,6 +32,8 @@ struct BoardDetailView: View {
     var thumbnails: [String: String] = [:]
     /// A shape to open on in the Inspect mode: what the file's search found in the board.
     var inspectShapeID: String? = nil
+    /// The file, for keeping the board among the favorites.
+    var favoriteFile: FileListItem? = nil
     @State private var openedInspect = false
 
     @Environment(LiveFile.self) private var live: LiveFile?
@@ -329,6 +331,9 @@ struct BoardDetailView: View {
                     }
                     Button { showCanvas = true } label: {
                         AppIcon.expand.label("Open live canvas")
+                    }
+                    if let favoriteFile {
+                        FavoriteMenuButton(file: favoriteFile, board: current)
                     }
                 } label: {
                     AppIcon.more.image

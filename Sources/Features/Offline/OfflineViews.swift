@@ -160,7 +160,10 @@ struct OfflineFileCards: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .contextMenu { OfflineMenuButton(file: manifest.file) }
+                .contextMenu {
+                    OfflineMenuButton(file: manifest.file)
+                    FavoriteMenuButton(file: manifest.file)
+                }
                 .penpotSwipeActions(id: manifest.file.id) {
                     PenpotSwipeAction("Remove", icon: .delete, isDestructive: true) {
                         if let accountID = appState.accountID {

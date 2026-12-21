@@ -119,6 +119,11 @@ struct FileViewerView: View {
             // Pages added, renamed or deleted, a version restored, a connection lost: the
             // outline again (revalidated, so cheap when nothing changed).
             .onChange(of: live.reloadCount) { Task { await load() } }
+            // A favorite of this file or its boards takes their names as they are now.
+            .onChange(of: pages.map(\.id).joined() + fileName, initial: true) {
+                Favorites.shared.refresh(accountID: appState.accountID, fileID: file.id, name: fileName,
+                                         boards: shownPages.flatMap(\.boards))
+            }
             .environment(live)
             .penpotRefreshable { await load() }
             // Reload on dismiss so boards added elsewhere in the meantime (e.g. on the
@@ -155,7 +160,8 @@ struct FileViewerView: View {
                                     pages: canvasPages,
                                     pageBoardIDs: Set(page?.boards.map(\.id) ?? []),
                                     pageBoards: page?.boards ?? [],
-                                    thumbnails: thumbnails)
+                                    thumbnails: thumbnails,
+                                    favoriteFile: keptFile)
                         .environment(live)
                 }
             }
@@ -420,6 +426,7 @@ struct FileViewerView: View {
                 } label: {
                     AppIcon.tick.label("Select")
                 }
+                FavoriteMenuButton(file: keptFile, board: board)
             }
         }
     }
@@ -439,7 +446,8 @@ struct FileViewerView: View {
                                pageBoardIDs: Set(page?.boards.map(\.id) ?? []),
                                pageBoards: isRoot ? page?.boards ?? [] : [],
                                thumbnails: thumbnails,
-                               inspectShapeID: shapeID)
+                               inspectShapeID: shapeID,
+                               favoriteFile: keptFile)
             .environment(live)
     }
 

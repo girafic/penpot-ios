@@ -108,6 +108,7 @@ struct LibrariesView: View {
         Button { startRename(file) } label: { AppIcon.edit.label("Rename") }
         Button { Task { await duplicate(file) } } label: { AppIcon.duplicate.label("Duplicate") }
         OfflineMenuButton(file: file)
+        FavoriteMenuButton(file: file)
         Button { Task { await download(file) } } label: {
             AppIcon.download.label("Download Penpot file (.penpot)")
         }

@@ -245,6 +245,7 @@ final class AppState {
         SessionStore.remove(id)
         Task { await FileDirectory.shared.forget(accountID: id) }
         CommentOutbox.shared.forget(accountID: id)
+        Favorites.shared.forget(accountID: id)
         Self.deleteLocalData()
         accounts = SessionStore.accounts
     }
@@ -329,6 +330,7 @@ final class AppState {
             if let leaving {
                 SessionStore.remove(leaving.id)
                 OfflineFiles.shared.forget(accountID: leaving.id)
+                Favorites.shared.forget(accountID: leaving.id)
                 Task { await FileDirectory.shared.forget(accountID: leaving.id) }
                 CommentOutbox.shared.forget(accountID: leaving.id)
             }

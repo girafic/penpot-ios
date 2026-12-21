@@ -81,6 +81,9 @@ Penpot-Server.
   und Ebenennamen sowie ihre gerenderten Zeichenflächen. Sie gehören zu dem Konto, das sie
   gespeichert hat, liegen im eigenen Speicher der App, den das System nicht leert, und sind
   von Geräte-Backups ausgenommen.
+- **Favoriten:** die Dateien und Zeichenflächen, die Sie zu Ihren Favoriten hinzufügen, mit
+  ihren Namen, nur auf Ihrem Gerät für das jeweilige Konto gespeichert und von
+  Geräte-Backups ausgenommen.
 - **iOS-Suche und Kurzbefehle (iPhone):** die Namen der zuletzt geänderten Dateien Ihrer
   Teams und der Dateien, die Sie geöffnet haben, mit Projekt und Team, sowie die Namen der
   Boards in den Dateien, die Sie geöffnet haben, mit einer kleinen Vorschau, damit die
@@ -115,6 +118,7 @@ beim nächsten Mal das Anmeldeformular ausfüllen:
 - Ihre letzten Suchen;
 - den gesamten Zwischenspeicher;
 - die Dateien, die es offline verfügbar gemacht hat;
+- seine Favoriten;
 - seine Dateien und Boards in der iOS-Suche und in Kurzbefehlen;
 - seine Kommentare, die noch auf das Senden warten;
 - die Cookies und Website-Daten der Ansichten, die Penpots Web-App zeigen.

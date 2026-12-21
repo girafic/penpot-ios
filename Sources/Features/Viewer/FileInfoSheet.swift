@@ -35,7 +35,14 @@ struct FileInfoSheet: View {
                 }
                 // Under whatever the statistics do: it works without a connection too.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if let file { OfflineToggleBar(file: file) }
+                    if let file {
+                        VStack(spacing: 0) {
+                            FavoriteToggleBar(file: file)
+                                .background(.bar)
+                                .overlay(alignment: .top) { Divider() }
+                            OfflineToggleBar(file: file)
+                        }
+                    }
                 }
         }
         .penpotSheetDetents([.medium, .large])

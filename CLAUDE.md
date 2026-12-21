@@ -124,6 +124,14 @@ asset-catalog JSON are deliberately excluded as noise.
   request fails as without a connection, which the Simulator (the Mac's network) can't
   otherwise show. Entry points: a file's context menu, File info's switch, Dashboard →
   Offline, and the dashboard itself when the server can't be reached.
+- **Favorites** (`Dashboard/Favorites.swift`, the app's own: Penpot has pinned projects
+  only): files and boards kept at hand, per account, newest first, in Application Support
+  (`Favorites/<account id>.json`, out of backups). Added from a file's or board's context
+  menu, the board detail's ⋮ and File info's switch; listed under Dashboard → Favorites (the
+  sidebar's row on wide screens), a board with the newest preview the app drew of it
+  (`cachedPreviews`), opening in its file through a link to it. A file that opens updates
+  its favorites' names and boards. The user's own Log Out and removing an account forget
+  them.
 - **iOS search and Shortcuts** (`FileDirectory`, `Spotlight`, `App/Shortcuts.swift`): the
   files each account knows, each team's recent files (`get-team-recent-files`, the ten
   last changed per project) read with its projects when the dashboard loads (at most
@@ -947,7 +955,7 @@ App Store setup:
   `docs/de/datenschutz.md` whenever the app starts storing or sending something new.
 
 Tests: `xcodebuild test -project PenpotiOS.xcodeproj -scheme PenpotiOS -destination
-'platform=iOS Simulator,name=iPhone 17 Pro'` — 367 tests across 33 files, all unit-level
+'platform=iOS Simulator,name=iPhone 17 Pro'` — 372 tests across 34 files, all unit-level
 (decoding, geometry, multipart layout, transit parsing, flag parsing, error mapping, the
 WebView scripts in JavaScriptCore, the preview renderer's queue, the outline cache and
 its 304 path via a URLProtocol stub, the SVG generator, the inspect CSS port and picking,
@@ -958,6 +966,6 @@ Inspect's distances between two shapes, its exports, its Styles tab (shorthands 
 Penpot's own) and its HTML (against Penpot's own output) and SVG, tokens under another
 theme, Handoff's links, the files and boards for iOS search, the contrast check, layout
 grids and guides, a version's differences, comments waiting for a connection, keyboard
-shortcuts, a dragged board's picture and PDF, and a WebKit SVG→PDF probe). No UI
+shortcuts, a dragged board's picture and PDF, favorites, and a WebKit SVG→PDF probe). No UI
 tests. A test run
 relaunches the app on that Simulator.

@@ -25,6 +25,8 @@ enum AppIcon {
          remove,
          // Settings: the keyboard shortcuts.
          keyboard,
+         // Favorites (Penpot has no star: drawn in its style).
+         star,
          // A board's layout grids and the page's guides ("Show guides").
          layoutGuides,
          // Penpot's shape icons, for the Inspect mode's layers (`util/shape_icon.cljs`).
@@ -83,6 +85,7 @@ enum AppIcon {
         case .remove:       "ic-remove"
         case .layoutGuides: "ic-grid"
         case .keyboard:     "ic-keyboard"          // penpot-icons-extra
+        case .star:         "ic-star"              // penpot-icons-extra
         // penpot-icons-extra
         case .notifications: "ic-bell"
         case .key:          "ic-key"

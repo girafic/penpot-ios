@@ -5,12 +5,12 @@ enum DashboardSection: Hashable {
     case search, recent, projects, drafts, members, fonts, libraries, templates, deleted
     /// A pinned project's files.
     case project(String)
-    case comments, offline, settings
+    case comments, offline, favorites, settings
 
     /// Sections of the team picked in the sidebar; the others are the account's.
     var isTeamSection: Bool {
         switch self {
-        case .comments, .offline, .settings: false
+        case .comments, .offline, .favorites, .settings: false
         default: true
         }
     }
@@ -28,6 +28,7 @@ struct DashboardSidebar<TeamActions: View>: View {
     let section: DashboardSection
     let unreadCount: Int
     let offlineCount: Int
+    var favoritesCount: Int = 0
     let onSelectTeam: (Team) -> Void
     let onSelect: (DashboardSection) -> Void
     let onNewTeam: () -> Void
@@ -41,6 +42,7 @@ struct DashboardSidebar<TeamActions: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 row("Comments", icon: .comments, count: unreadCount > 0 ? unreadCount : nil, section: .comments)
                 row("Offline", icon: .offline, count: offlineCount > 0 ? offlineCount : nil, section: .offline)
+                row("Favorites", icon: .star, count: favoritesCount > 0 ? favoritesCount : nil, section: .favorites)
                 Divider()
                     .padding(.vertical, 10)
                     .padding(.horizontal, 12)

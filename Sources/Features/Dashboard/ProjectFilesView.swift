@@ -192,6 +192,7 @@ struct ProjectFilesView: View {
             AppIcon.info.label("File info")
         }
         OfflineMenuButton(file: file)
+        FavoriteMenuButton(file: file)
         Button { Task { await download(file) } } label: {
             AppIcon.download.label("Download Penpot file (.penpot)")
         }

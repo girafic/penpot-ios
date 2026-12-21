@@ -134,6 +134,7 @@ struct TeamsView: View {
             DashboardSidebar(
                 teams: teams, team: sidebarTeam, overview: sidebarOverview, section: sidebarSection,
                 unreadCount: unreadThreads.count, offlineCount: offlineFiles.count,
+                favoritesCount: Favorites.shared.list(accountID: appState.accountID).count,
                 onSelectTeam: { team in
                     sidebarTeamID = team.id
                     pick(.projects)
@@ -205,6 +206,8 @@ struct TeamsView: View {
             CommentsInboxView(teams: teams, threads: $unreadThreads)
         case .offline:
             OfflineFilesView()
+        case .favorites:
+            FavoritesView()
         case .settings:
             SettingsView()
         default:
@@ -401,6 +404,18 @@ struct TeamsView: View {
                                 if !offlineFiles.isEmpty {
                                     Text(verbatim: offlineFiles.count.formatted())
                                 }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        PenpotCardDivider()
+                        NavigationLink {
+                            FavoritesView()
+                        } label: {
+                            let count = Favorites.shared.list(accountID: appState.accountID).count
+                            PenpotCardRow {
+                                AppIcon.star.label("Favorites")
+                            } trailing: {
+                                if count > 0 { Text(verbatim: count.formatted()) }
                             }
                         }
                         .buttonStyle(.plain)
