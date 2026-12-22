@@ -1,4 +1,8 @@
-Favoriten, eine Referentenansicht, Spezifikation mit Design-Tokens und vieles mehr.
+Jetzt auf dem iPad, mit Favoriten, einer Referentenansicht, Spezifikation mit Design-Tokens und vielem mehr.
+
+IPAD
+• Die App läuft jetzt auf dem iPad, in jeder Fenstergröße, mit den Seitenleisten aus Penpot: der des Dashboards, der der Seite und links Zeichenflächen oder Ebenen, rechts Spezifikation oder Kommentare.
+• Penpots Tastaturkürzel, Maus und Trackpad funktionieren, und Zeichenflächen lassen sich in andere Apps ziehen.
 
 GRIFFBEREIT
 • Favoriten: Halten Sie Dateien und Zeichenflächen griffbereit, unter Dashboard → Favoriten.

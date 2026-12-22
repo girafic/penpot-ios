@@ -16,7 +16,7 @@ configFiles:
 settings:
   base:
     MARKETING_VERSION: "1.5.0"
-    CURRENT_PROJECT_VERSION: "17"
+    CURRENT_PROJECT_VERSION: "18"
     SWIFT_VERSION: "5.9"
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: NO
@@ -33,8 +33,9 @@ targets:
         INFOPLIST_FILE: Support/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        # iPhone only: an iPad build would need its own layout pass and iPad screenshots.
-        TARGETED_DEVICE_FAMILY: "1"
+        # iPhone and iPad since 1.5 (the user's decision, 2026-12-22). An App Store update
+        # can never drop a device family again.
+        TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_PREVIEWS: YES
     info:
       path: Support/Info.plist
@@ -106,8 +107,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         # All four on an iPad: without them iPadOS scales the app's window like an old
-        # full-screen app's instead of laying it out at the size it is given. Has no effect
-        # while the app is iPhone only (TARGETED_DEVICE_FAMILY).
+        # full-screen app's instead of laying it out at the size it is given.
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
@@ -144,7 +144,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.girafic.viewerforpenpot.share
         INFOPLIST_FILE: ShareExtension/Info.plist
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
     info:

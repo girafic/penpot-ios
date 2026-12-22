@@ -1,4 +1,8 @@
-Favorites, a presenter view, Inspect with design tokens and much more.
+Now on iPad, with favorites, a presenter view, Inspect with design tokens and much more.
+
+IPAD
+• The app now runs on iPad, in any window size, with Penpot’s sidebars: the dashboard’s, the page’s, and boards or layers on the left with Inspect or comments on the right.
+• Penpot’s keyboard shortcuts, the mouse and the trackpad work, and boards drag into other apps.
 
 AT HAND
 • Favorites: keep files and boards at hand, under Dashboard → Favorites.

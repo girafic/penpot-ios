@@ -328,8 +328,7 @@ with equal evidence:
   Below that width, or compact, the phone's stack. Never let the
   split view collapse on its own: its compact mode only navigates from a `List`. The widths come from `trackingWidth`, so the
   safe areas count: a Pro Max in landscape has ~830 pt. Xcode 26.6 has no Duo simulator;
-  an iPad build (`TARGETED_DEVICE_FAMILY=1,2` on the command line, never in
-  `project.yml`) or a phone in landscape stands in.
+  an iPad or a phone in landscape stands in.
 
 ## Penpot API gotchas (bite easily)
 
@@ -956,7 +955,9 @@ The share extension has its own App ID: Xcode's automatic signing creates it and
 profile on the first archive *in Xcode* (a command-line archive can't use the account).
 
 App Store setup:
-- **iPhone only** (`TARGETED_DEVICE_FAMILY: "1"`).
+- **iPhone and iPad since 1.5** (`TARGETED_DEVICE_FAMILY: "1,2"`, the app and the share
+  extension; the user's decision of 2026-12-22). An update can never drop a device family
+  again, and every release needs iPad screenshots too (`AppStore/screenshots/<locale>/iPad-13-inch/`).
 - `ITSAppUsesNonExemptEncryption: false`: the app only uses HTTPS through Apple's APIs.
 - `NSAllowsArbitraryLoads` stays for self-hosted http servers. Explain it in the review
   notes.

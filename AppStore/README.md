@@ -83,8 +83,8 @@ App Store Connect wants two iPhone sizes, 3–10 screenshots each per language:
   `screenshots/<locale>/6.3-inch/` holds the same images scaled down.
 - **iPhone Duo** (outer 1398 × 2034, inner 2007 × 2853): only required from April 2027
   for builds with the iOS 27.1 SDK or later.
-- **iPad 13-inch, 2752 × 2064** (landscape): only needed once the app supports iPad
-  (`TARGETED_DEVICE_FAMILY` stays "1" until that is decided). `screenshots/<locale>/iPad-13-inch/`,
+- **iPad 13-inch, 2752 × 2064** (landscape): required since 1.5, the first version for iPad.
+  `screenshots/<locale>/iPad-13-inch/`,
   taken 2026-12-19 on the iPad Pro 13-inch (M5) Simulator (a command-line iPad build) with
   the demo account and the same file: the canvas with the page sidebar and the comments
   list, a board between its boards and comments sidebars, Inspect with the layers and the

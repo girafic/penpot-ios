@@ -1,4 +1,4 @@
-Viewer for Penpot brings your Penpot design files to your iPhone. Browse your teams and projects, look at every board in full detail, inspect any layer down to its CSS, and take part in design reviews wherever you are.
+Viewer for Penpot brings your Penpot design files to your iPhone and iPad. Browse your teams and projects, look at every board in full detail, inspect any layer down to its CSS, and take part in design reviews wherever you are.
 
 Penpot is the open-source design and prototyping platform. The app works with design.penpot.app and with self-hosted Penpot servers.
 
@@ -8,6 +8,7 @@ SEE YOUR DESIGNS
 • Search a file: its pages, boards and components, and every text and layer name in it.
 • Changes your team makes in Penpot appear within seconds. You see who changed which board and who else has the file open.
 • Keep files and boards at hand as favorites.
+• On iPad, with Penpot’s sidebars, its keyboard shortcuts, mouse and trackpad, and boards you drag into other apps.
 • Files you opened before load instantly, even large design systems.
 • Find files and boards in iOS search, use them in Shortcuts, and go on at your Mac with Handoff.
 • Make files available offline: their boards, canvas, Inspect, prototype and assets then open without a connection.
