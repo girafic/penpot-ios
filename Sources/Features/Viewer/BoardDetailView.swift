@@ -70,8 +70,13 @@ struct BoardDetailView: View {
     /// A finger on the board in the Inspect mode, from touch-down to lift.
     private struct InspectTouch {
         let start: CGPoint
-        /// Moved too far to be a tap or a hold before the hold began.
+        /// What was measured against before this touch: a pinch takes the hold back.
+        let earlierTargetID: String?
+        /// Moved too far to be a tap or a hold before the hold began, or a second finger
+        /// joined: it pans the zoomed board.
         var moved = false
+        /// The board's offset the pan counts from.
+        var panOrigin: CGSize?
         var measuring = false
     }
     private static let measureHold: Duration = .milliseconds(350)
@@ -473,6 +478,9 @@ struct BoardDetailView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .coordinateSpace(name: Self.boardArea)
+            // Beside the board too: above the inspect panel it is too narrow for two fingers.
+            .simultaneousGesture(magnify, including: inspecting ? .all : .subviews)
             .overlay(alignment: .top) {
                 // Over the board, not above it: a board moving when the hint goes would put
                 // another layer under a finger that is measuring.
@@ -707,21 +715,23 @@ struct BoardDetailView: View {
         }
         hasPointer = true
         if showMeasureHint { withAnimation { showMeasureHint = false } }
-        measure(at: location, fitted: fitted, byTouch: false)
+        measure(at: canvasPoint(location, fitted: fitted), byTouch: false)
     }
 
     /// Inspect: a tap picks the innermost shape under it (``InspectBoard/shape(at:)``), as a
     /// click does in Penpot. A touch and hold measures from the selection to the shape under
     /// the finger, Penpot's hover, and sliding on measures to the shapes it passes; the last
-    /// one stays measured after the finger lifts. One drag gesture tells them apart, so the
-    /// hold can start where the finger is: a sequenced `LongPressGesture` learns the place
-    /// only once the finger moves.
+    /// one stays measured after the finger lifts. A finger that moves before the hold pans
+    /// the zoomed board. One drag gesture tells them apart, so the hold can start where the
+    /// finger is: a sequenced `LongPressGesture` learns the place only once the finger moves.
+    /// It counts in the board area's space: the board's own is zoomed (a finger's way would
+    /// be shorter there) and moves under a panning finger.
     private func inspectGesture(fitted: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.boardArea))
             .onChanged { value in
                 // A touch whose end never arrived (a cancelled gesture) has another start.
                 if inspectTouch?.start != value.startLocation {
-                    inspectTouch = InspectTouch(start: value.startLocation)
+                    inspectTouch = InspectTouch(start: value.startLocation, earlierTargetID: measureTargetID)
                     let start = value.startLocation
                     Task { @MainActor in
                         try? await Task.sleep(for: Self.measureHold)
@@ -729,21 +739,26 @@ struct BoardDetailView: View {
                               !touch.moved, !touch.measuring else { return }
                         inspectTouch?.measuring = true
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        measure(at: start, fitted: fitted)
+                        measure(at: canvasPoint(inArea: start, fitted: fitted))
                     }
                 }
                 guard let touch = inspectTouch else { return }
                 if touch.measuring {
-                    measure(at: value.location, fitted: fitted)
-                } else if !touch.moved,
-                          hypot(value.translation.width, value.translation.height) > Self.tapSlop {
+                    measure(at: canvasPoint(inArea: value.location, fitted: fitted))
+                } else if touch.moved
+                            || hypot(value.translation.width, value.translation.height) > Self.tapSlop {
                     inspectTouch?.moved = true
+                    let origin = touch.panOrigin ?? CGSize(width: offset.width - value.translation.width,
+                                                           height: offset.height - value.translation.height)
+                    inspectTouch?.panOrigin = origin
+                    offset = clamped(CGSize(width: origin.width + value.translation.width,
+                                            height: origin.height + value.translation.height))
                 }
             }
             .onEnded { value in
                 defer { inspectTouch = nil }
                 guard let touch = inspectTouch, !touch.measuring, !touch.moved,
-                      let point = canvasPoint(value.location, fitted: fitted) else { return }
+                      let point = canvasPoint(inArea: value.location, fitted: fitted) else { return }
                 let picked = inspectBoard?.shape(at: point) ?? current.id
                 if picked == inspectSelection { measureTargetID = nil }
                 inspectSelection = picked
@@ -751,10 +766,19 @@ struct BoardDetailView: View {
             }
     }
 
-    /// Measures against the shape at `location`; the selection itself or the board measure
-    /// against the board, as without a hovered shape.
-    private func measure(at location: CGPoint, fitted: CGSize, byTouch: Bool = true) {
-        guard let inspectBoard, let point = canvasPoint(location, fitted: fitted) else { return }
+    /// A second finger makes a pinch of an inspecting touch: it neither taps nor measures,
+    /// not even where two fingers rested long enough for the hold.
+    private func endInspectTouch() {
+        guard let touch = inspectTouch, !touch.moved else { return }
+        if touch.measuring { measureTargetID = touch.earlierTargetID }
+        inspectTouch?.measuring = false
+        inspectTouch?.moved = true
+    }
+
+    /// Measures against the shape at `point` on the canvas; the selection itself or the board
+    /// measure against the board, as without a hovered shape.
+    private func measure(at point: CGPoint?, byTouch: Bool = true) {
+        guard let inspectBoard, let point else { return }
         let picked = inspectBoard.shape(at: point)
         let target = picked == inspectSelection || picked == current.id ? nil : picked
         guard target != measureTargetID else { return }
@@ -776,6 +800,12 @@ struct BoardDetailView: View {
                        y: rect.y + location.y / fitted.height * rect.height)
     }
 
+    /// A point in the board area in canvas coordinates.
+    private func canvasPoint(inArea location: CGPoint, fitted: CGSize) -> CGPoint? {
+        guard fitted.width > 0, fitted.height > 0 else { return nil }
+        return location.applying(canvasTransform(fitted: fitted, in: viewportSize).inverted())
+    }
+
     private static let measureHintLimit = 3
 
     /// Says how to measure when a layer is picked, the first three times, until someone did.
@@ -790,6 +820,7 @@ struct BoardDetailView: View {
     }
 
     private static let boardSpace = "board"
+    private static let boardArea = "boardArea"
 
     /// Touch and hold a pin to pick it up, drag it to a new spot, release to save.
     /// The hold gate is deliberate: a plain drag would claim any pan or pinch that
@@ -866,13 +897,17 @@ struct BoardDetailView: View {
         }
     }
 
-    private var zoomAndPan: some Gesture {
-        let magnify = MagnifyGesture()
+    private var magnify: some Gesture {
+        MagnifyGesture()
             .onChanged { value in
+                endInspectTouch()
                 scale = min(max(lastScale * value.magnification, 1), Self.maximumScale)
                 offset = clamped(offset)
             }
             .onEnded { _ in lastScale = scale }
+    }
+
+    private var zoomAndPan: some Gesture {
         let drag = DragGesture()
             .onChanged { value in
                 if pan?.start != value.startLocation { pan = (value.startLocation, offset) }

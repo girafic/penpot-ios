@@ -16,6 +16,7 @@ INSPECT
 • Styles: every value shows the design token applied to it and what it resolves to, as in Penpot.
 • Contrast: for texts, see the contrast ratio with their background and whether it passes WCAG AA and AAA.
 • Distances: select a layer, then touch and hold another one to measure between the two.
+• Zoom in and move the board while you inspect it.
 • Code: HTML and SVG beside the CSS. “Copy all code” copies everything together.
 • Export single layers, with their presets from Penpot too, and read the annotations of components.
 

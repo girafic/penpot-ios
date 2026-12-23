@@ -577,7 +577,11 @@ with equal evidence:
   changes (`InspectOverlay.distances(from:to:)`, the target's box and size in the
   distance color). One `DragGesture(minimumDistance: 0)` tells tap, hold and slide apart:
   a `LongPressGesture` sequenced before a drag learns where the finger is only once it
-  moves. A hint names the gesture the first three times a layer is picked, *over* the
+  moves. A finger that moves before the hold pans the zoomed board; two fingers zoom
+  (`magnify`, simultaneous, on the whole board area: beside a narrow board too) and take
+  back a hold they rested into (`endInspectTouch`). The gesture counts in the board area's
+  space (`boardArea`), not the board's, which is zoomed and moves under the finger. A hint
+  names the measuring gesture the first three times a layer is picked, *over* the
   board (an inset above it moved the board when it went, and put another layer under a
   measuring finger). Selection `--color-accent-tertiary`, distances `$pink-400`
   `#FF6FE0`, 11 px labels.

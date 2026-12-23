@@ -16,6 +16,7 @@ SPEZIFIKATION
 • Stile: Jeder Wert zeigt den Design-Token, der auf ihm liegt, und was daraus wird, wie in Penpot.
 • Kontrast: Bei Texten sehen Sie das Kontrastverhältnis zum Hintergrund und ob es WCAG AA und AAA erfüllt.
 • Abstände: Wählen Sie eine Ebene und halten Sie eine andere gedrückt, um den Abstand zwischen beiden zu messen.
+• Zoomen und verschieben Sie die Zeichenfläche, während die Spezifikation offen ist.
 • Code: neben CSS jetzt auch HTML und SVG. „Copy all code“ kopiert alles zusammen.
 • Exportieren Sie einzelne Ebenen, auch mit den Voreinstellungen aus Penpot, und lesen Sie die Anmerkungen zu Komponenten.
 
