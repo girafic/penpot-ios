@@ -100,7 +100,7 @@ asset-catalog JSON are deliberately excluded as noise.
   share links, versions, info). The file grid selects boards to export together (a
   page's download button, "Select" in a board's menu; `ExportBoardSheet(boards:)`).
   **Printing** (the app's own, `BoardPrinting`): a board's menu in the grid, the board
-  detail's ⋮, the selection's "Print" and ⌘P hand the on-device vector PDF, a page per
+  detail's ⋮, the selection's printer button and ⌘P hand the on-device vector PDF, a page per
   board, to the system's print panel (`.boardPrinting($job)`, a pencil while it draws).
   The file's search (`FileSearchView`: `FileSearchModel`, `FileSearchResultsView`;
   the index `FileSearchIndex` in `Models/FileSearch.swift`) is the grid's `.searchable`.
@@ -132,7 +132,7 @@ asset-catalog JSON are deliberately excluded as noise.
   (`Favorites/<account id>.json`, out of backups). Added from a file's or board's context
   menu, the board detail's ⋮ and File info's switch; listed under Dashboard → Favorites (the
   sidebar's row on wide screens), a board with the newest preview the app drew of it
-  (`cachedPreviews`), opening in its file through a link to it. A file that opens updates
+  (`cachedPreviews`), else Penpot's thumbnail, opening in its file through a link to it. A file that opens updates
   its favorites' names and boards. The user's own Log Out and removing an account forget
   them.
 - **iOS search and Shortcuts** (`FileDirectory`, `Spotlight`, `App/Shortcuts.swift`): the

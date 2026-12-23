@@ -152,6 +152,9 @@ struct FavoriteToggleBar: View {
 /// Dashboard → Favorites: the files and boards kept at hand. A board opens in its file.
 struct FavoritesView: View {
     @Environment(AppState.self) private var appState
+    /// Penpot's own thumbnails (media ids by board id) of the files whose favorite boards
+    /// the app never drew: where Penpot has one, the file's grid shows that instead.
+    @State private var thumbnails: [String: [String: String]] = [:]
 
     private var favorites: [Favorite] { Favorites.shared.list(accountID: appState.accountID) }
 
@@ -160,6 +163,25 @@ struct FavoritesView: View {
             .penpotPageBackground()
             .navigationTitle("Favorites")
             .accountSubtitle()
+            .task(id: boardsByFile) { await loadThumbnails() }
+    }
+
+    /// The favorite boards' ids by their file's.
+    private var boardsByFile: [String: Set<String>] {
+        favorites.reduce(into: [:]) { files, favorite in
+            if let board = favorite.board { files[favorite.file.id, default: []].insert(board.id) }
+        }
+    }
+
+    /// One request per file, however many of its boards are favorites.
+    private func loadThumbnails() async {
+        guard let client = appState.client else { return }
+        for (fileID, boards) in boardsByFile {
+            let drawn = await BoardPreviewRenderer.shared.cachedPreviews(fileID: fileID)
+            guard !boards.isSubset(of: drawn.keys),
+                  let media = try? await client.objectThumbnails(fileID: fileID) else { continue }
+            thumbnails[fileID] = media
+        }
     }
 
     @ViewBuilder
@@ -175,7 +197,9 @@ struct FavoritesView: View {
                             destination(favorite)
                         } label: {
                             if let board = favorite.board {
-                                FavoriteBoardRow(file: favorite.file, board: board)
+                                FavoriteBoardRow(file: favorite.file, board: board,
+                                                 mediaID: thumbnails[favorite.file.id]?[board.id],
+                                                 baseURL: appState.client?.baseURL)
                             } else {
                                 FileRowView(file: favorite.file, baseURL: appState.client?.baseURL)
                             }
@@ -215,10 +239,13 @@ struct FavoritesView: View {
     }
 }
 
-/// A board among the favorites: the newest picture the app drew of it, its name and file.
+/// A board among the favorites: the newest picture the app drew of it, else Penpot's
+/// thumbnail, its name and file.
 private struct FavoriteBoardRow: View {
     let file: FileListItem
     let board: Board
+    let mediaID: String?
+    let baseURL: URL?
     @State private var picture: UIImage?
 
     var body: some View {
@@ -230,9 +257,11 @@ private struct FavoriteBoardRow: View {
                         .resizable()
                         .scaledToFit()
                         .padding(4)
+                } else if let mediaID, let baseURL {
+                    RemoteImage(mediaID: mediaID, baseURL: baseURL) { glyph }
+                        .padding(4)
                 } else {
-                    AppIcon.board.image
-                        .foregroundStyle(Color.penpotIconGray)
+                    glyph
                 }
             }
             .frame(width: 72, height: 54)
@@ -252,5 +281,10 @@ private struct FavoriteBoardRow: View {
             let url = await BoardPreviewRenderer.shared.cachedPreviews(fileID: file.id)[board.id]
             picture = url.flatMap { UIImage(contentsOfFile: $0.path) }
         }
+    }
+
+    private var glyph: some View {
+        AppIcon.board.image
+            .foregroundStyle(Color.penpotIconGray)
     }
 }

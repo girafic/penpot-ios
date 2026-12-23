@@ -261,19 +261,36 @@ struct FileViewerView: View {
         selectedBoards = selection
     }
 
-    /// How many boards are picked, and the way on to exporting them.
+    /// How many boards are picked, and the way on to printing or exporting them. On one
+    /// row "Print" is its icon alone: spelled out beside the count and "Export", a phone's
+    /// width broke all three inside the word. Where even that doesn't fit (large text), the
+    /// buttons go under the count, both spelled out.
     private func selectionBar(_ selection: Set<String>) -> some View {
-        HStack(spacing: 12) {
-            Text("\(selection.count) boards")
-                .font(.workSans(.subheadline, weight: .medium))
-            Spacer()
-            Button("Print") { printBoards(boardsSelected) }
+        let count = Text("\(selection.count) boards")
+            .font(.workSans(.subheadline, weight: .medium))
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                count
+                Spacer(minLength: 0)
+                Button { printBoards(boardsSelected) } label: {
+                    AppIcon.printer.image(size: AppIcon.defaultSize)
+                }
                 .buttonStyle(.penpot(.secondary, size: .compact))
-                .disabled(selection.isEmpty)
-            Button("Export") { showsExportBoards = true }
-                .buttonStyle(.penpot(.primary, size: .compact))
-                .disabled(selection.isEmpty)
+                .accessibilityLabel(Text("Print"))
+                Button("Export") { showsExportBoards = true }
+                    .buttonStyle(.penpot(.primary, size: .compact))
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                count
+                HStack(spacing: 12) {
+                    Button("Print") { printBoards(boardsSelected) }
+                        .buttonStyle(.penpot(.secondary, size: .compact, fullWidth: true, besidePrimary: true))
+                    Button("Export") { showsExportBoards = true }
+                        .buttonStyle(.penpot(.primary, size: .compact, fullWidth: true))
+                }
+            }
         }
+        .disabled(selection.isEmpty)
         .penpotReadableWidth(.form)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

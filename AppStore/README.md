@@ -90,8 +90,8 @@ App Store Connect wants two iPhone sizes, 3–10 screenshots each per language:
   its boards and comments sidebars, Inspect with the layers and a layer's distances, the
   contrast check in dark mode, the player with its boards panel, the presenter view
   (`-SimulatePresenter YES`; its clock shows the real time, so the status bar's override
-  takes the same), the dashboard sidebar with the favorites (boards the app has drawn a
-  preview of; others show a glyph), the assets, a version beside the board now, the file's
+  takes the same), the dashboard sidebar with the favorites (a board neither the app
+  nor Penpot has drawn shows a glyph), the assets, a version beside the board now, the file's
   boards beside the dashboard sidebar. Links open most of them at once (`xcrun simctl openurl
   <device> "viewerforpenpot://open?url=<encoded Penpot link>"`). Turn off windowed apps first
   (Settings → Multitasking & Gestures → Full Screen Apps), or iPadOS 26 draws the window's
